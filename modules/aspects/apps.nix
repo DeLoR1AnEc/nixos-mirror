@@ -85,6 +85,9 @@
         fuzzel
         vesktop
         obsidian
+        en-croissant
+        samrewritten
+        docker
       ];
 
       security.rtkit.enable = true;

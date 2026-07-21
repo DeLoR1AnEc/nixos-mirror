@@ -28,6 +28,7 @@
       <browser>
       <niri>
 
+      <virtualization>
       <bluetooth>
       <sync>
     ];

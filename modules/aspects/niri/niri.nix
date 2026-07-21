@@ -1,4 +1,4 @@
-{ __findFile, ... }:
+{ inputs, __findFile, ... }:
 {
   den.aspects.niri = {
     includes = [
@@ -32,16 +32,18 @@
         };
 
         config = {
-          environment.systemPackages = [ pkgs.xwayland-satellite ];
+          environment.systemPackages = with pkgs; [
+            xwayland-satellite
+            bibata-cursors
+            phinger-cursors
+
+            inputs.niri-float-sticky.packages.${pkgs.system}.default
+          ];
           programs.niri.enable = true;
           environment.etc."niri-generated-config.kdl".source = pkgs.writeText "niri-config.kdl" fullConfig;
         };
       };
 
-    maid =
-      { pkgs, ... }:
-      {
-        file.xdg_config."niri/config.kdl".source = "/etc/niri-generated-config.kdl";
-      };
+    maid.file.xdg_config."niri/config.kdl".source = "/etc/niri-generated-config.kdl";
   };
 }

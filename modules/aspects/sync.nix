@@ -2,9 +2,11 @@
   den.aspects.sync.nixos = {
     services.syncthing = {
       enable = true;
-      group = "user";
+      openDefaultPorts = true;
+      group = "users";
       user = "delorianec";
-      dataDir = "/home/delorianec/sync";
+
+      dataDir = "/home/delorianec/documents";
       configDir = "/home/delorianec/.config/syncthing";
     };
   };

@@ -99,6 +99,8 @@ binds {
   Mod+V       { toggle-window-floating; }
   Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
+  Mod+G { spawn "niri-float-sticky" "-ipc" "toggle_sticky"; }
+
   Mod+W { toggle-column-tabbed-display; }
 
   Mod+X       { screenshot; }
@@ -140,3 +142,9 @@ screenshot-path "~/pictures/screenshots/%H-%M-%S_%d-%m-%Y.png"
 
 prefer-no-csd
 hotkey-overlay { skip-at-startup; }
+
+cursor {
+  xcursor-theme "phinger-cursors-dark"
+}
+
+spawn-at-startup "niri-float-sticky" "-title" "Picture-in-Picture"
