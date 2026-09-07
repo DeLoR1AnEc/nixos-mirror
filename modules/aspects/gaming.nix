@@ -12,15 +12,13 @@
 
       programs.gamemode.enable = true;
       
-      services.qbittorrent = {
-        enable = true;
-        openFirewall = true;
-      };
-
       environment.systemPackages = with pkgs; [
         prismlauncher
         lutris
         protonup-ng
+        r2modman
+        qbittorrent
+        goldberg-emu
       ];
 
       environment.sessionVariables = {

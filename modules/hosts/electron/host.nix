@@ -16,5 +16,8 @@ in
       hardware.facter.reportPath = ./facter.json;
       fileSystems."/log".neededForBoot = true;
     };
-  } // dlib.withUsers [ <presets/desktop> ];
+  } // dlib.withUsers [
+      <presets/desktop>
+      <gaming>
+    ];
 }

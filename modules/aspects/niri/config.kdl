@@ -147,4 +147,21 @@ cursor {
   xcursor-theme "phinger-cursors-dark"
 }
 
-spawn-at-startup "niri-float-sticky" "-title" "Picture-in-Picture"
+spawn-at-startup "niri-float-sticky"
+
+// Window Rules
+
+window-rule {
+  match title="Picture-in-Picture"
+
+  border { off; }
+  focus-ring { off; }
+  
+  open-floating true
+  default-floating-position x=0 y=0 relative-to="bottom-right"
+
+  min-width 177
+  max-width 177
+  min-height 100
+  max-height 100
+}

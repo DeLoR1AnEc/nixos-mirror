@@ -3,7 +3,6 @@
   den.aspects.niri = {
     includes = [
       <wayland>
-      <quickshell>
     ];
 
     nixos =

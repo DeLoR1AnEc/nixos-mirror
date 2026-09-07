@@ -8,12 +8,13 @@
         gnumake
         nushell
         python3
+        zellij
         gum
 
         # System Monitoring
         fastfetch
         procs
-        btop
+        btop-rocm
         lurk
 
         # Archives
@@ -23,6 +24,7 @@
         unzipNLS
         p7zip
         ouch
+        rar
 
         # Text
         gnugrep
@@ -80,6 +82,7 @@
         psmisc
         pciutils
         kew
+        pv
 
         # Temp
         fuzzel
@@ -88,6 +91,10 @@
         en-croissant
         samrewritten
         docker
+        slurp
+        wtype
+        zed-editor
+        jdk21
       ];
 
       security.rtkit.enable = true;

@@ -15,7 +15,7 @@
           font=Maple Mono NF:size=13
           dpi-aware=no
           resize-keep-grid=no
-          shell=${pkgs.bash}/bin/bash --login -c 'nu --login --interactive'
+          shell=${pkgs.bash}/bin/bash --login
 
           [mouse]
           hide-when-typing=yes

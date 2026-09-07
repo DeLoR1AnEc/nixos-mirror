@@ -10,7 +10,7 @@
       XDG_DOWNLOAD_DIR="$HOME/downloads"
       XDG_PICTURES_DIR="$HOME/pictures"
       XDG_VIDEOS_DIR="$HOME/videos"
-      XDG_CODING_DIR="$HOME/coding"
+      XDG_PROJECTS_DIR="$HOME/projects"
     '';
   };
 }

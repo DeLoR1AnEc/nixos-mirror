@@ -34,6 +34,7 @@
         source-han-mono
 
         maple-mono.NF-unhinted
+        pixel-code
       ];
     };
 }

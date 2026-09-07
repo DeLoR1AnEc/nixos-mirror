@@ -23,6 +23,7 @@
         "/var/lib/systemd"
         { directory = "/var/lib/private"; mode = "0700"; }
         "/var/lib/bluetooth"
+        "/var/lib/docker"
         "/var/NetworkManager"
         "/var/tailscale"
         "/var/db/sudo/lectured"

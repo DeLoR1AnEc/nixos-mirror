@@ -5,7 +5,10 @@
       {
         programs.dconf.enable = true;
         environment = {
-          systemPackages = [ pkgs.wl-clipboard ];
+          systemPackages = with pkgs; [
+            wl-clipboard
+            cliphist
+          ];
           sessionVariables.NIXOS_OZONE_WL = "1";
         };
       };

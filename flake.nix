@@ -31,5 +31,6 @@
     lanzaboote.url = "github:nix-community/lanzaboote";
     preservation.url = "github:nix-community/preservation";
     nix-index-database.url = "github:nix-community/nix-index-database";
+    niri-float-sticky.url = "github:probeldev/niri-float-sticky";
   };
 }
