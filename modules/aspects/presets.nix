@@ -7,6 +7,7 @@
 
     <networking>
     <networking/ssh>
+    #<networking/dns>
     <locales>
     <secrets>
     <xdg>
@@ -15,6 +16,7 @@
     <apps>
     <shell>
     <neovim>
+    <translate>
   ];
 
   den.aspects.presets._ = {

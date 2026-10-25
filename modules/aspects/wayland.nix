@@ -19,6 +19,7 @@
         "file:///{{home}}/documents Documents"
         "file:///{{home}}/coding Coding"
         "file:///{{home}}/pictures Pictures"
+        "file:///games Games"
       '';
 
       file.xdg_config."gtk-3.0/settings.ini".text = ''

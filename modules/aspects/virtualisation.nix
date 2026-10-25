@@ -1,5 +1,30 @@
 {
   den.aspects.virtualisation.nixos = {
     virtualisation.docker.enable = true;
+    virtualisation.oci-containers.backend = "docker";
+    virtualisation.oci-containers.containers.wolf = {
+      image = "ghcr.io/games-on-whales/wolf:stable";
+      autoStart = false;   # won't start on boot
+      environment = {
+        XDG_RUNTIME_DIR = "/tmp/sockets";
+        HOST_APPS_STATE_FOLDER = "/etc/wolf";
+        WOLF_INTERNAL_IP = "100.91.218.29";
+        WOLF_INTERNAL_MAC = "4c:b0:4a:76:6d:71";
+      };
+      volumes = [
+        "/etc/wolf/:/etc/wolf:rw"
+        "/tmp/sockets:/tmp/sockets:rw"
+        "/var/run/docker.sock:/var/run/docker.sock:rw"
+        "/dev/:/dev/:rw"
+        "/run/udev:/run/udev:rw"
+      ];
+      extraOptions = [
+        "--network=host"
+        "--device-cgroup-rule=c 13:* rmw"
+        "--device=/dev/dri"
+        "--device=/dev/uinput"
+        "--device=/dev/uhid"
+      ];
+    };
   };
 }

@@ -11,6 +11,12 @@
       boot.loader.timeout = lib.mkDefault 8;
       boot.loader.efi.canTouchEfiVariables = true;
       boot.supportedFilesystems = [ "ntfs" ];
+
+      boot.kernelModules = [ "uinput" "uhid" ];
+      services.udev.extraRules = ''
+        KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput", TAG+="uaccess"
+        KERNEL=="uhid", GROUP="input", MODE="0660", TAG+="uaccess"
+      '';
     };
 
     _ = {
@@ -25,12 +31,22 @@
         };
       };
 
-      greeter.nixos = {
-        imports = [ inputs.sysc-greet.nixosModules.default ];
+      greeter.nixos =
+        { pkgs, ... }:
+        {
+          #imports = [ inputs.sysc-greet.nixosModules.default ];
+          #
+          #services.sysc-greet.enable = true;
+          #services.sysc-greet.compositor = "niri";
+          services.greetd = {
+            enable = true;
+            settings.default_session = {
+              command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
+              user = "greeter";
+            };
+          };
+        };
 
-        services.sysc-greet.enable = true;
-        services.sysc-greet.compositor = "niri";
-      };
 
       menu.nixos =
         { pkgs, ...}:

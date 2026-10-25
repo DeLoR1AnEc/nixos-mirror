@@ -13,6 +13,11 @@ in
 
       hardware.facter.reportPath = ./facter.json;
       fileSystems."/log".neededForBoot = true;
+      fileSystems."/etc/wolf" = {
+        device = "/games/wolf";
+        fsType = "none";
+        options = [ "bind" ];
+      };
 
       outputs."HDMI-A-2" = ''
         mode "1920x1080@60"

@@ -95,6 +95,18 @@
         wtype
         zed-editor
         jdk21
+        typst
+        aseprite
+        blockbench
+        jetbrains.idea
+
+        # LibreOffice
+        libreoffice-qt
+        hunspell
+        hunspellDicts.en_US
+        hunspellDicts.pl_PL
+        hyphenDicts.en_US
+        hyphenDicts.pl_PL
       ];
 
       security.rtkit.enable = true;

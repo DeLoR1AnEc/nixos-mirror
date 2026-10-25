@@ -14,7 +14,7 @@
     nur.url = "github:nix-community/NUR";
 
     # Maid
-    nix-maid.url = "github:viperML/nix-maid";
+    nix-maid.url = "git+https://codeberg.org/viperML/nix-maid";
 
     # Dendritic
     den.url = "github:vic/den";

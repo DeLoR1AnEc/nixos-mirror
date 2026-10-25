@@ -17,7 +17,7 @@
       };
 
       nix = {
-        package = pkgs.lixPackageSets.latest.lix;
+        package = (import inputs.nixpkgs-stable { system = pkgs.stdenv.hostPlatform.system; }).lixPackageSets.stable.lix;
 
         optimise.automatic = true;
         optimise.dates = "weekly";
@@ -48,6 +48,14 @@
           in {
             substitute = oldPkgs.substitute;
             substituteAll = oldPkgs.substituteAll;
+          })
+        (final: prev:
+          {
+            inherit (prev.lixPackageSets.stable)
+            nixpkgs-review
+            nix-eval-jobs
+            nix-fast-build
+            colmena;
           })
       ];
 

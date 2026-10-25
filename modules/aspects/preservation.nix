@@ -26,6 +26,7 @@
         "/var/lib/docker"
         "/var/NetworkManager"
         "/var/tailscale"
+        "/var/lib/tailscale"
         "/var/db/sudo/lectured"
       ];
       files = [
