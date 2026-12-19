@@ -4,7 +4,7 @@
     imports = [ inputs.preservation.nixosModules.default ];
 
     preservation.enable = true;
-    boot.initrd.systemd.enable = true;
+    # boot.initrd.systemd.enable = true;
 
     systemd.suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
 
@@ -21,9 +21,18 @@
         "/var/log"
         "/var/lib/nixos"
         "/var/lib/systemd"
-        { directory = "/var/lib/private"; mode = "0700"; }
+        {
+          directory = "/var/lib/private";
+          mode = "0700";
+        }
         "/var/lib/bluetooth"
         "/var/lib/docker"
+        {
+          directory = "/var/lib/ocr-translate";
+          user = "ocr-translate";
+          group = "ocr-translate";
+          mode = "0700";
+        }
         "/var/NetworkManager"
         "/var/tailscale"
         "/var/lib/tailscale"

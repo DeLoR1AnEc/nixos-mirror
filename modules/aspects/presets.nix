@@ -16,7 +16,6 @@
     <apps>
     <shell>
     <neovim>
-    <translate>
   ];
 
   den.aspects.presets._ = {
@@ -33,6 +32,7 @@
       <virtualisation>
       <bluetooth>
       <sync>
+      <printing>
     ];
   };
 }

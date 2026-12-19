@@ -23,12 +23,18 @@
         love
         ryubing
         libva-utils
+        xorg.libXtst
       ];
 
       environment.sessionVariables = {
         STEAM_EXTRA_COMPAT_TOOLS_PATHS = "\${HOME}/.steam/root/compatibilitytools.d";
       };
 
-      hardware.graphics.enable32Bit = true;
+      hardware.graphics = {
+        enable = true;
+        enable32Bit = true;
+        package = pkgs.mesa;
+        package32 = pkgs.pkgsi686Linux.mesa;
+      };
     };
 }

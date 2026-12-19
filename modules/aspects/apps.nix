@@ -99,6 +99,10 @@
         aseprite
         blockbench
         jetbrains.idea
+        sunshine
+        freecad
+        kicad
+        ltspice
 
         # LibreOffice
         libreoffice-qt

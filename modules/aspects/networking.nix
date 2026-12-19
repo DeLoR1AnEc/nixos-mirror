@@ -6,7 +6,12 @@
         nftables.enable = true;
         wireguard.enable = true;
         firewall.trustedInterfaces = [ "tailscale0" ];
-        firewall.allowedTCPPorts = [ 25565 ];
+        firewall.allowedTCPPorts = [
+          25565 47621
+        ];
+        firewall.allowedUDPPorts = [
+          47621
+        ];
       };
       services.tailscale.enable = true;
     };

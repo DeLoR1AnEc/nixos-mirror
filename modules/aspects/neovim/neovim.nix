@@ -5,15 +5,21 @@
       {
         environment.systemPackages = with pkgs; [
           neovim
-          git
           ripgrep
-          fd
-          gcc
-          unzip
+	  lazygit
+	  tree-sitter
           nil
+
+          fd
+	  gdu
+          gcc
+          git
+          unzip
+	  nodejs
+	  bottom
         ];
 
-        environment.sessionVariables.EDITOR = "nvim";
+        environment.sessionVariables.EDITOR = "vim";
       };
 
     maid.file.xdg_config."nvim".source = ./config;
