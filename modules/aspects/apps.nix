@@ -103,6 +103,7 @@
         freecad
         kicad
         ltspice
+        cargo
 
         # LibreOffice
         libreoffice-qt

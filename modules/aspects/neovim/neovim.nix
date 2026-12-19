@@ -6,17 +6,17 @@
         environment.systemPackages = with pkgs; [
           neovim
           ripgrep
-	  lazygit
-	  tree-sitter
+          lazygit
+          tree-sitter
           nil
 
           fd
-	  gdu
+          gdu
           gcc
           git
           unzip
-	  nodejs
-	  bottom
+          nodejs
+          bottom
         ];
 
         environment.sessionVariables.EDITOR = "vim";

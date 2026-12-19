@@ -28,5 +28,6 @@ in
   } // dlib.withUsers [ 
       <presets/desktop>
       <gaming>
+      <ai>
     ];
 }
