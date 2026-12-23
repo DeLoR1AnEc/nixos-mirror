@@ -1,4 +1,4 @@
-if true then return {} end -- WARN: REMOVE THIS LINE TO ACTIVATE THIS FILE
+-- if true then return {} end -- WARN: REMOVE THIS LINE TO ACTIVATE THIS FILE
 
 -- AstroCore provides a central place to modify mappings, vim options, autocommands, and more!
 -- Configuration documentation can be found with `:h astrocore`
@@ -76,9 +76,24 @@ return {
         -- tables with just a `desc` key will be registered with which-key if it's installed
         -- this is useful for naming menus
         -- ["<Leader>b"] = { desc = "Buffers" },
+        ["<Leader>fv"] = {
+          function() require("telescope.builtin").find_files { cwd = "/config" } end,
+          desc = "Find files in /config",
+        },
+        ["<Leader>fV"] = {
+          function() require("telescope.builtin").find_files { cwd = vim.fn.expand "~/nixos" } end,
+          desc = "Find files in ~/nixos",
+        },
 
         -- setting a mapping to false will disable it
         -- ["<C-S>"] = false,
+      },
+
+      i = {
+        ["<A-h>"] = { "<Left>", desc = "Move left" },
+        ["<A-j>"] = { "<Down>", desc = "Move down" },
+        ["<A-k>"] = { "<Up>", desc = "Move up" },
+        ["<A-l>"] = { "<Right>", desc = "Move right" },
       },
     },
   },

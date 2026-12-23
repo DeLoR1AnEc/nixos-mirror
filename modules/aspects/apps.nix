@@ -104,6 +104,16 @@
         kicad
         ltspice
         cargo
+        (import ../_pkgs/simulide.nix {
+          inherit (pkgs)
+            lib
+            stdenv
+            fetchbzr
+            fetchFromGitHub
+            libsForQt5
+            ;
+          versionNum = "2.1.0";
+        })
 
         # LibreOffice
         libreoffice-qt

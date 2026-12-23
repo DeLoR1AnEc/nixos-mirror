@@ -39,8 +39,12 @@
         "/var/db/sudo/lectured"
       ];
       files = [
-        { file = "/etc/machine-id"; inInitrd = true; }
+        {
+          file = "/etc/machine-id";
+          inInitrd = true;
+        }
         "/var/lib/sops-age-keys"
+        "/var/lib/searx.env"
       ];
     };
   };

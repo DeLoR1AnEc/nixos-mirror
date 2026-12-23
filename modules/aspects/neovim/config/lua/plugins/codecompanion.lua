@@ -1,5 +1,3 @@
-vim.notify "codecompanion override file loaded"
-
 return {
   "olimorris/codecompanion.nvim",
   config = function()
