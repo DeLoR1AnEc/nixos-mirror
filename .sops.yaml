@@ -1,0 +1,24 @@
+# Who can decrypt modules/aspects/secrets/secrets.yaml.
+#
+# Hosts: public key of the host's own age key (made by sops-nix on activation)
+#   sudo age-keygen -y /var/lib/sops-age-keys
+# You: a personal key in sops' default location, so you can edit without sudo
+#   age-keygen -o ~/.config/sops/age/keys.txt    (prints the public key)
+#
+# After changing recipients: sops updatekeys modules/aspects/secrets/secrets.yaml
+
+keys:
+  # Users
+  # - &delorianec age1...
+
+  # Hosts
+  - &electron age1rhjud5ah73knnl3lxfa0x7eg6psl5038qpzzc4ghjq62e0h6l4lqg3lyn2
+  # - &sagittarius age1...
+
+creation_rules:
+  - path_regex: modules/aspects/secrets/secrets\.yaml$
+    key_groups:
+      - age:
+          - *electron
+          # - *sagittarius
+          # - *delorianec

@@ -1,0 +1,9 @@
+# Noctalia greeter config → /var/lib/noctalia-greeter/greeter.toml
+#
+# Omitted keys keep the built-in default.
+# Full example: https://github.com/noctalia-dev/noctalia-greeter/blob/main/examples/greeter.toml
+# Docs: https://docs.noctalia.dev/greeter/configuration/
+
+[session]
+# Session name from `noctalia-greeter sessions` or its .desktop filename.
+default = "umbriel"

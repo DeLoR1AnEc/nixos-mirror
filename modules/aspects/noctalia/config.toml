@@ -1,0 +1,10 @@
+# Noctalia shell config → ~/.config/noctalia/config.toml
+#
+# Only put overrides here; everything omitted keeps Noctalia's default.
+# Full list of settings with defaults: example.toml in the noctalia repo
+#   https://github.com/noctalia-dev/noctalia/blob/main/example.toml
+# Docs: https://docs.noctalia.dev/noctalia/configuration/
+
+[shell]
+# Noctalia is the session's polkit agent (password prompts for Bitwarden unlock, pkexec, …).
+polkit_agent = true

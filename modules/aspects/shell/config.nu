@@ -1,0 +1,2 @@
+# test
+alias vi = nvim
