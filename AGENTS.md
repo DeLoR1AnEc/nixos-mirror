@@ -10,7 +10,8 @@ automatically by `import-tree`.
   `just switch`, `switch-to-configuration`, or anything that changes the running system or
   bootloader. The owner switches by hand.
 - **Verify read-only:** `nix eval` and `nix build --no-link` only (see Verifying).
-- **Don't edit `/config`** if it exists: that's the currently deployed config, not this repo.
+- **The repo lives at `/config`** (bind mount of `/persistent/config`). Work there; other
+  checkouts (e.g. `~/nixos`) are stale. Old pre-den config: branch `main`.
 - **Never commit or print decrypted secrets.** `modules/aspects/secrets/secrets.yaml` is
   sops-encrypted; edit it only with `sops`. Don't create it with dummy content and leave it.
 - New files must be `git add`ed before evaluating: flakes ignore untracked files.
