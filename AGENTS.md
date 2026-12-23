@@ -15,6 +15,28 @@ automatically by `import-tree`.
   sops-encrypted; edit it only with `sops`. Don't create it with dummy content and leave it.
 - New files must be `git add`ed before evaluating: flakes ignore untracked files.
 
+## Commands for the owner: write nushell
+
+The owner's interactive shell is **nushell** (bash only as login shell, then `exec nu`), and the
+Justfile runs recipes with `nu`. Any command you give the owner to run, in chat or in docs, must
+be valid nushell. Your own tool calls can use whatever shell the harness gives you.
+
+| bash | nushell |
+|---|---|
+| `a && b` | `a; b` (`&&` is a parse error) |
+| `a \|\| b` | `try { a } catch { b }` |
+| `export X=1` | `$env.X = "1"` |
+| `X=1 cmd` | `X=1 cmd` works, or `with-env { X: "1" } { cmd }` |
+| `$(cmd)` | `(cmd)` |
+| `cmd > f`, `2>/dev/null`, `&>` | `cmd \| save -f f` or `o> f`, `e> /dev/null`, `o+e> f` |
+| line continuation `\` | wrap the command in `( … )` across lines |
+| `mkdir -p dir` | `mkdir dir` (creates parents; `-p` is an error) |
+| heredoc `<<EOF` | `"text" \| save -f file` |
+| `if [ -e f ]` | `if ('f' \| path exists) { … }` |
+
+Prefix `^` to force an external when a builtin has the same name (`^ls`). Keep shell code that
+lives in files (bash in Nix strings, `install.nu`, Justfile) in that file's own language.
+
 ## Layout
 
 ```

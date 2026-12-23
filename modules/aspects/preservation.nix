@@ -28,6 +28,22 @@
         }
         "/var/lib/bluetooth"
         "/var/lib/docker"
+        "/var/lib/cups" # configured printers
+        "/var/lib/AccountsService" # user icons / session choice (greeter)
+        "/var/lib/power-profiles-daemon" # last chosen power profile
+        {
+          # remembered user, appearance synced from Noctalia
+          directory = "/var/lib/noctalia-greeter";
+          user = "greeter";
+          group = "greeter";
+          mode = "0750";
+        }
+        {
+          # display colour profile assignments
+          directory = "/var/lib/colord";
+          user = "colord";
+          group = "colord";
+        }
         "/var/NetworkManager"
         "/var/tailscale"
         "/var/lib/tailscale"

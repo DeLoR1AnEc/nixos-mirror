@@ -1,49 +1,128 @@
+# ✦ NixOS
+
+My NixOS fleet, written as [den](https://github.com/vic/den) aspects: small, composable pieces
+that hosts and users pick from.
+
 > [!WARNING]
-> Please note that this config may not work on your machine as is.
+> Made for my machines. It probably won't work on yours as is.
 
-# Install
-## Building and flashing the installer
+## Hosts
+
+| Host | What | Status |
+|---|---|---|
+| `sagittarius` | Desktop (AMD) | ✅ |
+| `installer` | Install ISO | ✅ |
+| `electron` | ThinkPad T480 | ⏳ not ported yet |
+
+## Stack
+
+| | |
+|---|---|
+| **Structure** | [den](https://github.com/vic/den) + [import-tree](https://github.com/vic/import-tree): every file under `modules/` is loaded |
+| **Desktop** | [Umbriel](https://github.com/noctalia-dev/umbriel) compositor, [Noctalia](https://github.com/noctalia-dev/noctalia) shell and greeter, [Luciole](https://github.com/noctalia-dev/luciole) files |
+| **Home** | [hjem](https://github.com/feel-co/hjem) |
+| **Nix** | [Lix](https://lix.systems), [nh](https://github.com/nix-community/nh) |
+| **Disks** | [disko](https://github.com/nix-community/disko), [nixos-facter](https://github.com/nix-community/nixos-facter), tmpfs root with [preservation](https://github.com/nix-community/preservation) |
+| **Boot** | Secure Boot via [lanzaboote](https://github.com/nix-community/lanzaboote) |
+| **Secrets** | [sops-nix](https://github.com/Mic92/sops-nix) with age |
+
+## Layout
+
+```
+modules/
+├── den.nix          den setup, host/user options
+├── defaults.nix     aspects every host gets
+├── users.nix        all users
+├── nix.nix          nix / Lix settings
+├── hosts/<host>/    host definition, disk layout, hardware report
+└── aspects/         everything else, one aspect per file
+```
+
+Hosts pick aspects with `<name>` in their `includes`; `<presets/desktop>` bundles a graphical machine.
+More detail for contributors (and AI agents) in [AGENTS.md](AGENTS.md).
+
+## Everyday
+
+Run from the repo root. Recipes run in nushell.
+
+| Command | Does |
+|---|---|
+| `just switch` | Rebuild and switch this machine (`just switch <host>` for another) |
+| `just update` | Update flake inputs |
+| `just build` | Build the installer ISO into `./result` |
+| `just flash <drive>` | Write the ISO to a drive (e.g. `sda`) |
+| `just ssh <host>` | Create the host's and your SSH keys |
+| `just unlock` | Hand `/config` to your user after an install |
+| `just color` | Print the terminal colour palette |
+| `just power` | Battery level |
+
+## Installing
+
+**Make the USB**
+
 1. `just build`
-2. Find your USB drive with `lsblk`
-3. `sudo just flash '<your usb drive>'`
+2. Find the drive with `lsblk`
+3. `sudo just flash <drive>`
 
-## On the target machine
-1. `nu /etc/install`
-2. Go through the installer. Near the end it prints the new host's age key (see Secrets).
-3. Reboot into the system and log in
-4. `cd /config`
-5. `sudo just unlock`
-6. `just ssh <host>`
+**On the target machine**
 
-# Secrets
-Encrypted with [sops](https://github.com/getsops/sops) + age in `modules/aspects/secrets/secrets.yaml`.
-Recipients are listed in `.sops.yaml`.
+1. Boot the USB, then run `nu /etc/install`
+2. Pick the branch and the host, confirm. ⚠️ The disk is erased.
+3. Near the end, the installer prints the new host's age public key: add it to `.sops.yaml`
+   (see [Secrets](#secrets)) and let the installer re-fetch the repo.
+4. Reboot and log in, then:
+   ```nu
+   cd /config
+   sudo just unlock
+   just ssh <host>
+   ```
 
-## Your personal key (once per person)
-```sh
-mkdir -p ~/.config/sops/age
-age-keygen -o ~/.config/sops/age/keys.txt   # prints "Public key: age1…"
+## Secrets
+
+Encrypted with [sops](https://github.com/getsops/sops) + age in
+`modules/aspects/secrets/secrets.yaml`. Who can decrypt it is listed in [`.sops.yaml`](.sops.yaml):
+public keys only, private keys never enter the repo.
+
+| Key | Private key lives in | Public key |
+|---|---|---|
+| You | `~/.config/sops/age/keys.txt` | `age-keygen -y ~/.config/sops/age/keys.txt` |
+| A host | `/persistent/var/lib/sops-age-keys` | `sudo age-keygen -y /persistent/var/lib/sops-age-keys` |
+
+> [!IMPORTANT]
+> Back up your personal key (e.g. in Bitwarden). Lose it and every host key, and the secrets are gone.
+
+**Your key, once**
+
+```nu
+mkdir ~/.config/sops/age
+age-keygen -o ~/.config/sops/age/keys.txt
 chmod 600 ~/.config/sops/age/keys.txt
 ```
-Back this file up somewhere safe (e.g. Bitwarden). Losing it and every host key means losing the secrets.
-Put the public key in `.sops.yaml` under `keys:` and in the creation rule.
 
-## A host's key
-Created by the installer, or by sops-nix on first activation. Print its public key on the host:
-```sh
-sudo age-keygen -y /var/lib/sops-age-keys
+**A host's key**: made by the installer. To make one by hand:
+
+```nu
+sudo age-keygen -o /persistent/var/lib/sops-age-keys
+sudo chmod 600 /persistent/var/lib/sops-age-keys
 ```
-Add it to `.sops.yaml`, then re-encrypt for the new recipient list:
-```sh
+
+**Adding a recipient**: paste the public key into `.sops.yaml` (the file shows where), then
+
+```nu
 sops updatekeys modules/aspects/secrets/secrets.yaml
 ```
 
-## Editing
-```sh
+**Editing**
+
+```nu
 sops modules/aspects/secrets/secrets.yaml
 ```
-Login password for a user with `secretPassword = true` (in `modules/users.nix`):
-```sh
-mkpasswd -m yescrypt   # paste the hash as passwords.<user> in secrets.yaml
+
+**Login passwords**: users with `secretPassword = true` in `modules/users.nix` read their hash
+from `passwords.<user>`:
+
+```nu
+mkpasswd -m yescrypt   # paste the output as passwords.<user> in secrets.yaml
 ```
-Once that's in place, delete the user's fallback `hashedPassword` from `users.nix`.
+
+Once that works, delete the user's fallback `hashedPassword` from `users.nix`.

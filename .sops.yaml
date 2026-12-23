@@ -1,24 +1,32 @@
-# Who can decrypt modules/aspects/secrets/secrets.yaml.
+# sops recipients: who can decrypt modules/aspects/secrets/secrets.yaml.
 #
-# Hosts: public key of the host's own age key (made by sops-nix on activation)
-#   sudo age-keygen -y /var/lib/sops-age-keys
-# You: a personal key in sops' default location, so you can edit without sudo
-#   age-keygen -o ~/.config/sops/age/keys.txt    (prints the public key)
+# Only PUBLIC keys go here (they start with `age1`). Private keys never enter the repo.
 #
-# After changing recipients: sops updatekeys modules/aspects/secrets/secrets.yaml
+# How to add a key:
+#   1. Get the public key (see below).
+#   2. Paste it on its line under `keys:` and uncomment the line.
+#   3. Uncomment the matching `- *name` line under `creation_rules`.
+#   4. If secrets.yaml already exists, re-encrypt it for the new list:
+#        sops updatekeys modules/aspects/secrets/secrets.yaml
 
 keys:
-  # Users
-  # - &delorianec age1...
+  # ── People: can edit secrets with `sops` ─────────────────────────
+  # Private key: ~/.config/sops/age/keys.txt (back it up, e.g. in Bitwarden)
+  # Public key:  age-keygen -y ~/.config/sops/age/keys.txt
+  # - &delorianec age1PASTE_YOUR_PUBLIC_KEY_HERE
 
-  # Hosts
-  - &electron age1rhjud5ah73knnl3lxfa0x7eg6psl5038qpzzc4ghjq62e0h6l4lqg3lyn2
-  # - &sagittarius age1...
+  # ── Hosts: decrypt secrets at boot ───────────────────────────────
+  # Private key: /persistent/var/lib/sops-age-keys (made by the installer or by hand)
+  # Public key:  sudo age-keygen -y /persistent/var/lib/sops-age-keys
+  # - &sagittarius age1PASTE_SAGITTARIUS_PUBLIC_KEY_HERE
+
+  # From the old config. Not ported yet; re-check this key when electron is.
+  - &sagittarius age1pq12xr5u8jnp97e589sj9tj9gcryjkvu60y4l8h9xx7uptcny32v4m6vc8m8vnfzkvcdfqrgz50s0gvkuy2zv7ng9aplvtw8psqmh7rz3nqjmnnkglfrt86lgcfymes629pnvcmxzwdjyf0afv9s7v2m2n6q950xhcwvkup6u296jrnnjjv08yckpfrzx36j9gkkwq3afhkr0ypk09gg4w8arpx0ha84xj3ka4ek3k3casdzuvy4xc25ucjwsmrc7ueczlp0fsmrs6shum3ywhhgkd74qv6lfuudycz8ws5wlfukk2k42mdag3e2yefpcr3e7psx40zkdqllsfelgdz3dt8qk5222kevptxcaecs4fhng5zcwh9j7nyx8z4xv38y4e6xw7u3xzckxmqqkduwceesccgepq8dp9a0wkfjz44zq480g4qwv4td6c4rr37lzs63vgdeg2kvrjkzvp4v5hp5eylgq6fk5j5yatn3z5fvrm7p90x0jf5u0p82zkm4uc89s9fwdyzpgedegev5m53wsthvz5gqg64wtpehwyuh276c7hj8qzkj2w5aer0egw95469kgadpj9fwap3pkqa0pz32e5xqzqqjf7jcfdylqs5g8yvrsgsdv9ktxmgkn8mg7ux6epqc7cxjh64zxg2ca0k9u2hcwchs5ap5pq9xsv38fdk625dh9f2gr2uv8arwv2cnyeepeutven84lyzfaqkrv4cwq50sxtxfy9mn6r6rlvn8y98arplwdzqy99kyzszn6cgs6rjhj2k3ev5t0psdkgrg2w32kthan97v4nlvgp8js3pq570x8mjhydnpysvxrr97axt0tkn5hm6kwyp59tl7r4rwtpq0svpjpgw597zzs55th65udjnz46wtfsvdfeg7yqnnstp826t4pj5kr98j5tlz74rvrc2zwz2vwyhtgye5xz3cqq8pg63pptqee4r8fls2cwpmfmrnh9thl0qh28vf0mcxdeapdmadc7tylss49clz5e8yyn69spnm4tmj62348kz584gj96wgsu36eujr3hjx2amy2asastdc5k0upehew3csdj20ztlljs8qacwlzupkc2h9yjq0trejpt30kamr2q3fxx29m9uj6zdf0yk2amyuvyza64szxgcjjm7dwzhkwtrwytj2uy82gwgep8zd9mn9xy9qlaxj2tr00qr2r3w3x96gjfqzh9h4jty2cjwcp0ahdmyts6604wgsxx2pcp8gv9n2w5fkkreveu6kp3uqsqpgdec6z4gwevf6wf93s8mjhl42kjtxa5k4f67l6ue8yt3k2svq559vech63jwp7yz33q3ypufz4m3u5anqsm4kg7p92azeqd5qq5ez25ftjnex9scnx0p5ghdffgf22ccwt9v78er59e504mddtewqgurga52wcz46hmpqksgh3k76uc5yey032kt73gsr5rd5aw8szrn6x5k09upxt9pdqkk3sa0zxuhnvdnvmr89g0f27lw5nrfscfqcwzzaqatzrfjqyd0ktn9swcvfcjf8ap67qc5vd7ltnqz756g2kcqvcauatzjewkjd9zvld7ajd5v0zuy3693v64cr0swd92u6x3xqygkx4d53e09epwtjgv3nqsvdqq3j895yd9ctf9fk76whmx8927xxyhjc39rsa7st9zy9sxzktcycaprnt7dk7v6008pnh9w7fnx4cv99znyjg8ygvu7crxzqqz33puq2vcnqsjrdpcaguye8yesqqe4zvh4h8nunpkcprp3vtuz9rqgf3qw4slsxskzqsv92zjjqqu2dv0fw9edx7y58gc5cuxvfc6kt222w9cpd228jkws2hf3sxn6uw0dtrq9qfsw02hj5rdun8w0my65f6u9zq2pysgvd4603whsa4r6evws8nx3gt9zvsynhl6w
+  - &delorianec age1pq1q2u4qmjg2tggpp3gfgd3997xy6j8fvg84hnhxqv8aw9j3yf9h0cjepthhqu5svsvu0x89acnd0w9sqzdfj584ztqp9fmp46dvlef28024m0pv2kp7keh2jsa0kmjrpv8py0ry44x7sh5y6v8dtwtljguxtmgk4rcj3j5k426475kaj8hw9jq8vdt6cfyuup0z4qpz5n6335pvqnra2pcxcjz74gk6qejzjmvxan37pzm29cv7kruuf99v9eg3sc9x7d2qk63sqwqrjq854hykrvgqdtmujrxt53stwzzd53r5e0t8z6rx3ep5ejguz6rcgzpds68wwaqjw3ua3ycxjtjtflzqr0chpru27q784euru2xyckuk6qzcc5kdfa77e5cxe2uy9jns5y502lkkpur8ne8dq9sdjs6cknnaged3skdzw6zzenqkyaycrum6arzk9sk44g5qmwkvxp7xtt4yr8hj4dpllc235gu874r2acwq5lq99vu7qzvthugthy0srvegd5fjxe2thucqldgv7ps2hqq7dc9uqvh9deu4k2xpuqgqyq82lptcayyntn6q569wfs5ef4l3vlqmzekrqxx4w0ghg643sfkxpaa8u4gn6628fnfxd39ynrwcyrzt3eykqxqzu4mc3pu230rdsazk4j4zdgxxk8sscdhczex8fz006rvadttte0gn0lq859yx9nmy0p0c8uqug4ufwluv5ylsamymx7f6r7870shjl50sne8d3q0c743hqxy4nke3ttfgxrtfz7902yl4835r7wy8j4ln8e9zcdp3k2ku438s6xthlz7evwhafkp6rzhclvfqu0qrjr7clx8zjncd7q67l6q65585nfaq90d762ke5fqa52ma2gkdzfkp0q25whdzaakthg8d3zhkhq2jagd9jpzv5m8sv25h573j95hetl269c8rz2m2pfprzr8d7e3xh3fjw3h69jm8l64e69hc6qhc3vyzwzau3fcz4ef7fztpha8fqyzg7swtqfy56yvcnk22kds8tjleq2pg7wvhy4x954242kxnvcv6rqll4k9mt9qzk3mqdgcqvutwxlhnfe52zanj7qekp4jqxgm56f8dsuqwls8c0ajrfz0s4um8vpt8cspv6aym2het7dv9ft5uwtlv5zj0u7r07sgd2jlqh9zdyfx3cjxy5ryqg7v0ctssmk8668dpy7gaag8jh9qhx36wzpkl2um5lzgyee3tac8exsyhy5cw095egf2v6n90h8vhm59xee6f2u68cffkt939xj23rd7ct2lgv4cc2sxvl9ulppxsp2r22358v20p4rpr0u2jmxzsw0pk43d5e6ckvrp0f393jcfcntty29ehge3vkj9wqd5pam8w9kp3qykjqs54cyukta2knyxthlcng6m7u338dgy7y78r0nhhk9sj6tgx0qaup792pq3c7um47ty8p5r0parsc2fytd9v55s2t6ng7dtcw42469t90j8uruzen7sjnxxs6hra4xp58tem5xhr4xj9v7w6a8mne4xy95g0u2krgtxe20s6vm04f35feqzeygmzs9nxmazzj63xw693xakupjcsr6sga8g597ze6amndvqu82hw08ggzdaltpzhjzpnvpv8lx8dmyepvcj499f7fjkg7a336wy2uuqj82jfwlpw0qyeagm066h4lgpv8nkue2ymtyqu92gpj9q5k8dz5zekeelkpelzpjkkrmscccf9pkpgffrw5xy7vf30cqpg0q4kumkn2gfhzrjgyayktry3a2zpnx8cq9lvupgyu9f6amzq3rc2w73uadlzxwtngz2uhkmwtknhqpz0au0vsmcethdemf2v9p4rmsdtk8n0auccwakwfgg3s495ww893dz5epgwl7pkfrpscyg4v7ggr4kn6cmwv474q3k
 
 creation_rules:
   - path_regex: modules/aspects/secrets/secrets\.yaml$
     key_groups:
       - age:
-          - *electron
-          # - *sagittarius
-          # - *delorianec
+          - *delorianec
+          - *sagittarius
