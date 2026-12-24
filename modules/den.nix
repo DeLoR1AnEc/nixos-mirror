@@ -4,6 +4,19 @@
 
   imports = [ inputs.den.flakeModule ];
 
+  # `live ./file` → the same file in the /config checkout instead of the store, as a string.
+  # hjem then links straight to it, so programs that hot-reload pick up edits without a rebuild.
+  _module.args.live =
+    path:
+    let
+      root = toString inputs.self;
+      p = toString path;
+    in
+    if lib.hasPrefix root p then
+      "/config" + lib.removePrefix root p
+    else
+      throw "live: ${p} is not inside the flake source";
+
   # Use the post-2027 behaviour now: user `nixos` content stays with the user.
   # Delete this line once den releases the version that removes the flag.
   den.migrations.user-host-content.acknowledged = true;
@@ -23,6 +36,6 @@
   den.schema.host.includes = [ den.batteries.hostname ];
 
   # ── Users ──────────────────────────────────────────────
-  # Every user gets the maid/hjem halves of whatever their host includes.
+  # Every user gets the hjem/user halves of whatever their host includes.
   den.schema.user.includes = [ den.batteries.host-aspects ];
 }

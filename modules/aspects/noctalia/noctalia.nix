@@ -1,4 +1,4 @@
-{ inputs, lib, ... }:
+{ inputs, live, ... }:
 {
   # Noctalia shell (bar, launcher, panels).
   # Include on a host; its users get the hjem half through host-aspects.
@@ -28,10 +28,12 @@
         enable = true;
         # Starts with graphical-session.target (Umbriel brings it up).
         systemd.enable = true;
-        # ./config.toml → ~/.config/noctalia/config.toml, validated at build time.
-        # Changes made in the GUI go to Noctalia's own settings.toml overlay, not here.
-        settings = lib.importTOML ./config.toml;
       };
+
+      # ~/.config/noctalia/config.toml → ./config.toml in /config (live: Noctalia hot-reloads).
+      # Not validated at build time anymore; check edits with `noctalia config validate`.
+      # Changes made in the GUI go to Noctalia's own settings.toml overlay, not here.
+      xdg.config.files."noctalia/config.toml".source = live ./config.toml;
     };
   };
 }
