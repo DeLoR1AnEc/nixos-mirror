@@ -141,8 +141,8 @@ show_app_icon = true                # show application icons over window preview
 enabled             = true
 fill_mode           = "crop"        # center | crop | fit | stretch | repeat | span
 fill_color          = ""            # optional fallback/fill color: prefer a color role token; fixed hex also works
-transition          = ["fade", "wipe", "disc", "stripes", "zoom", "honeycomb", "vortex", "pixel", "diamond", "golden", "melt", "crt"]
-transition_duration = 1500          # milliseconds
+transition          = ["fade"]      # the sky wallpaper changes every few seconds during satellite passes
+transition_duration = 400           # milliseconds
 edge_smoothness     = 0.3
 transition_on_startup = false       # animate the first wallpaper at shell startup (v4-style)
 sync_transitions      = true        # all monitors use the same transition effect per change
@@ -515,17 +515,17 @@ pinned              = []            # e.g. ["firefox", "code", "kitty"]
 # ── Desktop Widgets ───────────────────────────────────────────────────────────
 
 [desktop_widgets]
-enabled = false
-# When set, widget_order is the active widget list and stacking order.
-# widget_order = ["clock_main"]
-
+# enabled = true
+# # When set, widget_order is the active widget list and stacking order.
+# # widget_order = ["clock_main"]
+#
 # [desktop_widgets.grid]
 # visible        = true
 # cell_size      = 16
 # major_interval        = 4
 # center_guides_visible = false
 # snap_to_center        = true
-
+#
 # [desktop_widgets.widget.clock_main]
 # type     = "clock"
 # output   = "DP-1"
@@ -533,15 +533,15 @@ enabled = false
 # cy       = 540.0
 # scale    = 1.5
 # rotation = 0.0
-
-# [desktop_widgets.widget.clock_main.settings]
-# format = "{:%H:%M}"
-# background_opacity = 0.8
-
+#
+# # [desktop_widgets.widget.clock_main.settings]
+# # format = "{:%H:%M}"
+# # background_opacity = 0.8
+#
 # [lockscreen_widgets]
-# enabled = false
+# enabled = true
 # widget_order = ["clock_main"]
-
+#
 # [lockscreen_widgets.widget.clock_main]
 # type     = "clock"
 # output   = "DP-1"
@@ -659,4 +659,4 @@ show_visualizer = true              # PipeWire audio visualizer beside the playb
 # custom_label = ""                   # optional text shown with the widget; shared by all bar widgets
 # show_glyph = true                   # set false to hide widget icon glyphs; plugin widgets included
 # font_weight = 700
-# interactive = false                 # pass clicks/scrolls through to the bar and disable hover/tooltips
+# interactive = true                 # pass clicks/scrolls through to the bar and disable hover/tooltips

@@ -30,6 +30,19 @@
       description = "Umbriel [output.<name>] settings keyed by connector (see `umbriel outputs`).";
     };
     isLaptop = lib.mkEnableOption "laptop-specific config";
+    location = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            name = lib.mkOption { type = lib.types.str; };
+            latitude = lib.mkOption { type = lib.types.float; };
+            longitude = lib.mkOption { type = lib.types.float; };
+          };
+        }
+      );
+      default = null;
+      description = "City-level location (the sky wallpaper's sky and weather). Keep it coarse.";
+    };
   };
 
   # Host-only things go here, not in den.default (which also runs per user).

@@ -1,115 +1,54 @@
-# Umbriel starting configuration
-#
-# Copy this file to ~/.config/umbriel/config.toml. Most changes apply when the
-# file is saved. Check edits with `umbriel config validate`.
-#
-# Complete reference: https://docs.noctalia.dev/umbriel/
-#
-# Commented settings below are examples, not built-in defaults.
-
-# ==============================================================================
-# Includes
-
-# Optional split configuration
-# https://docs.noctalia.dev/umbriel/configuration/#include
-[include]
-files = []
-
 [include.optional]
 # outputs.toml: this machine's monitors, generated from the host's `outputs` in Nix.
 files = ["~/.config/umbriel/outputs.toml"]
 
-# ==============================================================================
-# General
-# Optional session examples. XWayland support is enabled by default.
-# https://docs.noctalia.dev/umbriel/configuration/#general
-# Native sessions report the lock state to logind automatically when available.
-# https://docs.noctalia.dev/umbriel/getting-started/#session-lock-status
-#
 [general]
-# autostart = ["noctalia", "kitty"]
-# xwayland = false
-# Sharp X11 apps and games on scaled outputs; they see physical resolutions.
-# xwayland_native_resolution = true
-# Umbriel announces the X11 interface scale and cursor theme through XSETTINGS.
-# Turn this off to run your own manager, such as xsettingsd.
-# xwayland_xsettings = false
-# Select the monitor X11 games use as primary, using a connector or monitor identity from `umbriel outputs`.
-# xwayland_primary_output = "DP-1"
-# NVIDIA outputs without explicit synchronization wait for GPU rendering by default.
-# Disable this workaround if it causes stuttering or frame drops.
-# nvidia_sync_workaround = false
-# Modal dialogs hang on their parent window and follow it. Turn this off to keep them ordinary windows.
-# attach_modal_dialogs = false
-# Allow application activation requests to focus windows even without a trusted activation token.
-# focus_on_activate = true
+autostart = [ "foot" ]
+mod_key = "Super"
 
-# ==============================================================================
-# Lid events
-# Remove the laptop panel from the desktop while the lid is closed, then
-# restore it when the lid opens. Replace eDP-1 with the name from
-# `umbriel outputs`.
-# https://docs.noctalia.dev/umbriel/configuration/#events
-#
-# [events]
-# lid_close = "umbriel msg output-disable eDP-1"
-# lid_open = "umbriel msg output-enable eDP-1"
+xwayland = true
+xwayland_native_resolution = true
+xwayland_xsettings = true
+xwayland_primary_output = ""
+nvidia_sync_workaround = false
 
-# ==============================================================================
-# Screencast
-# By default, the first target-changing action during an active share asks for
-# confirmation. Disable that protection only if immediate keybind changes are
-# preferred.
-# https://docs.noctalia.dev/umbriel/configuration/#screencast
-#
-# [screencast]
-# disable_dynamic_confirmation = true
+show_cheatsheet = false
 
-# ==============================================================================
-# Screenshot
-# Hints and dimensions also apply to shell requests. The shell chooses
-# when to freeze, confirm and deliver its own captures.
-# [screenshot]
-# region_modifier = "none"  # super, ctrl, alt, shift or space. Hold to move (left drag) or resize (right drag).
-# region_border_width = 2.0  # Logical pixels (0 to 20). Resize handles grow with the border.
-# region_dim_opacity = 0.52
-# show_region_hint = true
-# show_region_dimensions = true
-# freeze_screen = true  # Freeze the current frame before an interrupted swipe settles.
-# confirm_region = true  # Set to false to capture when you release the mouse button.
-# path = "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png"
-# save_to_file = true
-# copy_to_clipboard = true
+focus_on_activate = false
+attach_modal_dialogs = true
+honor_restored_maximize = false
 
-# ==============================================================================
-# Outputs
-# Outputs are machine-specific. Run `umbriel outputs` to find names and modes.
-# With `--overrides`, a settings client can preview display changes for 15 seconds before saving.
-# https://docs.noctalia.dev/umbriel/outputs/
-#
-# [output.DP-1]
-# mode = "2560x1440@144"
-# position = [0, 0]
-# scale = 1.25
-# vrr = "fullscreen" # Hardware cursor movement can follow the game's frame rate while VRR is active.
-# hdr = "auto"
-# sdr_transfer = "gamma22" # Or "srgb" for piecewise SDR decoding in HDR.
-# color_profile = "edid" # Or an ICC path. sdr_gamut = "srgb" enables SDR LUT mapping and optional vcgt calibration.
-# sdr_gamut = "srgb" # Map untagged SDR into the panel gamut; "native" stages no mapping.
+[screencast]
+disable_dynamic_confirmation = false
 
-# ==============================================================================
-# Appearance
-# https://docs.noctalia.dev/umbriel/appearance/
-#
-# [appearance]
-# corner_shape = "smooth" # Or "circular" for plain circular arcs.
+[screenshot]
+region_modifier = "ctrl"  # super, ctrl, alt, shift or space. Hold to move (left drag) or resize (right drag).
+region_border_width = 2.0
+region_dim_opacity = 0.52
+show_region_hint = true
+show_region_dimensions = true
+freeze_screen = true
+confirm_region = true
+path = "~/pictures/screenshots/%Y-%m-%d_%H-%M-%S.png"
+save_to_file = false
+copy_to_clipboard = true
 
-# Windows and shell surfaces share shadow settings. Set opacity in colors.shadow.
-# [appearance.shadow]
-# enabled = true
-# softness = 10
-# offset_x = 2
-# offset_y = 2
+[appearance]
+prefer_no_csd = true
+opaque_fullscreen = false
+drag_opacity = 0.7
+
+corner_shape = "smooth"
+corner_radius = 3
+
+border_width = 2
+outer_border_width = 0
+
+[appearance.shadow]
+enabled = false
+softness = 1
+offset_x = 2
+offset_y = 2
 
 # Blur uses a smaller radius than the built-in default.
 [appearance.blur]

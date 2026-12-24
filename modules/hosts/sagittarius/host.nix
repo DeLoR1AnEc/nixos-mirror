@@ -10,6 +10,13 @@
       position = [ 0 0 ];
       scale = 1.0;
     };
+
+    # City centre, for <sky>.
+    location = {
+      name = "Lublin";
+      latitude = 51.25;
+      longitude = 22.57;
+    };
   };
 
   # Host aspect: what the machine is and does.
@@ -21,6 +28,7 @@
       <art>
       <engineering>
       <virtualisation/wolf>
+      <sky>
     ];
 
     nixos = {
