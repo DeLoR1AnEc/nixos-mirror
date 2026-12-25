@@ -1,9 +1,11 @@
 { live, lib, ... }:
 {
-  # Live sky wallpaper: the real sky over the host's `location`, handed to Noctalia.
+  # Live sky: the real sky straight overhead at the host's `location`, as Noctalia's background.
+  # ./sky.py (the `sky` user service) renders frames and streams them to the ./plugins/sky
+  # Noctalia plugin, which also shows readouts as desktop widgets (wired up in noctalia's config).
   # Stars, Moon and planets are computed offline; satellites (CelesTrak) and weather (Open-Meteo)
-  # are fetched and cached. ./sky.py is live-linked: edit it, then `systemctl --user restart sky`.
-  # Test a frame: `sky --once /tmp/sky.png` (optionally `--at 2026-12-25T22:00 --style ascii`).
+  # are fetched and cached. Everything is live: edit sky.py, then `systemctl --user restart sky`;
+  # .luau edits hot-reload. Test a frame: `sky --once ~/sky.png [--at 2026-12-25T22:00:00+01:00]`.
   den.aspects.sky.includes = [
     (
       { host, ... }:
@@ -17,6 +19,10 @@
               # NASA JPL DE421: Sun, Moon and planets, 1900–2050.
               url = "https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de421.bsp";
               hash = "sha256-ogpxOdoEy8RiRUY0kY6anKaRJwROLMnU+cFuI40t7tw=";
+            };
+            constellationNames = pkgs.fetchurl {
+              url = "https://raw.githubusercontent.com/Stellarium/stellarium/v24.4/skycultures/modern/constellation_names.eng.fab";
+              hash = "sha256-KC+RPKXcefTWHv3i0DZvg4WjKColxjXQkCZQTNXM1NU=";
             };
             constellations = pkgs.fetchurl {
               url = "https://raw.githubusercontent.com/Stellarium/stellarium/v24.4/skycultures/modern/constellationship.fab";
@@ -59,6 +65,7 @@
               SKY_EPHEMERIS = "${ephemeris}";
               SKY_STARS = "${stars}";
               SKY_CONSTELLATIONS = "${constellations}";
+              SKY_CONSTELLATION_NAMES = "${constellationNames}";
             };
 
             sky = pkgs.writeShellScriptBin "sky" ''
@@ -70,14 +77,13 @@
             packages = [ sky ];
 
             systemd.services.sky = {
-              description = "Live sky wallpaper";
+              description = "Live sky background (companion of the Noctalia sky plugin)";
               partOf = [ "graphical-session.target" ];
               after = [ "noctalia.service" ];
               wantedBy = [ "graphical-session.target" ];
-              enableDefaultPath = false; # keep the session PATH, which has `noctalia`
               serviceConfig = {
                 ExecStart = "${sky}/bin/sky";
-                Restart = "on-failure";
+                Restart = "always";
                 RestartSec = 10;
                 Nice = 10;
               };

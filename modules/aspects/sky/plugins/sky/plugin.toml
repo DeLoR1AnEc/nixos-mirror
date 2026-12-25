@@ -1,0 +1,21 @@
+id          = "delorianec/sky"
+name        = "Sky"
+version     = "1.0.0"
+plugin_api  = 59
+author      = "delorianec"
+icon        = "moon-stars"
+description = "The real sky over home as a live pixel-art background, with readouts. Frames come from the `sky` companion (sky.py)."
+
+# Full-screen background: the companion's pixel stream, under the desktop widgets.
+[[layer]]
+id             = "sky"
+entry          = "layer.luau"
+layer          = "background"
+anchors        = ["top", "bottom", "left", "right"]
+exclusive_zone = -1
+click_through  = true
+visible        = true
+
+[[desktop_widget]]
+id    = "info"
+entry = "info.luau"

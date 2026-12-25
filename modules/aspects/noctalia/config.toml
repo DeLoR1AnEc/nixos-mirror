@@ -515,7 +515,15 @@ pinned              = []            # e.g. ["firefox", "code", "kitty"]
 # ── Desktop Widgets ───────────────────────────────────────────────────────────
 
 [desktop_widgets]
-# enabled = true
+enabled = true
+
+# Readouts from the sky plugin (modules/aspects/sky). Move them with `noctalia msg desktop-widgets-edit`.
+[desktop_widgets.widget.sky_info]
+type   = "delorianec/sky:info"
+output = "HDMI-A-2"
+cx     = 272.0
+cy     = 968.0
+
 # # When set, widget_order is the active widget list and stacking order.
 # # widget_order = ["clock_main"]
 #
@@ -660,3 +668,15 @@ show_visualizer = true              # PipeWire audio visualizer beside the playb
 # show_glyph = true                   # set false to hide widget icon glyphs; plugin widgets included
 # font_weight = 700
 # interactive = true                 # pass clicks/scrolls through to the bar and disable hover/tooltips
+
+# ── Plugins ───────────────────────────────────────────────────────────────────
+
+[plugins]
+enabled = ["delorianec/sky"]
+
+# The sky plugin straight from this repo: read-only for Noctalia, .luau edits hot-reload.
+[[plugins.source]]
+name     = "config"
+kind     = "path"
+location = "/config/modules/aspects/sky/plugins"
+enabled  = true
