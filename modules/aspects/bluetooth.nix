@@ -11,7 +11,5 @@
 
     # Xbox controllers over Bluetooth.
     hardware.xpadneo.enable = true;
-
-    services.blueman.enable = true;
   };
 }

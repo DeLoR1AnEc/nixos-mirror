@@ -1,7 +1,7 @@
 {
   den.aspects.wayland = {
     nixos =
-      { pkgs, ... }:
+      { pkgs, lib, ... }:
       {
         programs.dconf.enable = true;
         environment = {
@@ -9,10 +9,14 @@
             wl-clipboard # wl-copy / wl-paste (history is Noctalia's)
             slurp # pick a screen region
             wtype # type text / send keys
-            pavucontrol
             adw-gtk3 # libadwaita look for GTK3 apps; Noctalia's gtk templates expect it
           ];
-          sessionVariables.NIXOS_OZONE_WL = "1";
+          sessionVariables = {
+            NIXOS_OZONE_WL = "1";
+            # Cursor for apps that don't ask the compositor (Xwayland, some toolkits); same as Umbriel's.
+            XCURSOR_THEME = "Posy_Cursor_Mono";
+            XCURSOR_SIZE = "32";
+          };
         };
 
         # Dark by default. These are system defaults: Noctalia writes the user's own color-scheme
@@ -23,6 +27,8 @@
             settings."org/gnome/desktop/interface" = {
               color-scheme = "prefer-dark";
               gtk-theme = "adw-gtk3-dark";
+              cursor-theme = "Posy_Cursor_Mono"; # from <icons>
+              cursor-size = lib.gvariant.mkInt32 32;
             };
           }
         ];
@@ -57,7 +63,7 @@
         xdg.config.files."gtk-3.0/bookmarks".text = ''
           file://${config.directory}/downloads Downloads
           file://${config.directory}/documents Documents
-          file://${config.directory}/coding Coding
+          file://${config.directory}/projects Projects
           file://${config.directory}/pictures Pictures
           file:///games Games
         '';
@@ -66,6 +72,8 @@
           [Settings]
           gtk-decoration-layout=appmenu:none
           gtk-theme-name=adw-gtk3-dark
+          gtk-cursor-theme-name=Posy_Cursor_Mono
+          gtk-cursor-theme-size=32
           gtk-application-prefer-dark-theme=1
         '';
 
