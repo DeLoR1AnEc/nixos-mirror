@@ -32,6 +32,12 @@
         "/var/lib/AccountsService" # user icons / session choice (greeter)
         "/var/lib/power-profiles-daemon" # last chosen power profile
         {
+          # the sky's last frame: lock and login screen wallpaper (<sky>)
+          directory = "/var/lib/sky";
+          group = "users";
+          mode = "0775";
+        }
+        {
           # remembered user, appearance synced from Noctalia
           directory = "/var/lib/noctalia-greeter";
           user = "greeter";

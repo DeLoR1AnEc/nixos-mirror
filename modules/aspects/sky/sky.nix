@@ -9,6 +9,10 @@
     (
       { host, ... }:
       {
+        # The latest frame (SKY_LAST) lives where the greeter can read it: the lock screen and the
+        # login screen show it. Preserved across boots by <preservation>.
+        nixos.systemd.tmpfiles.rules = [ "d /var/lib/sky 0775 root users -" ];
+
         hjem =
           { pkgs, ... }:
           let
@@ -89,6 +93,7 @@
               SKY_CONSTELLATION_NAMES = "${constellationNames}";
               SKY_MOON_MAP = "${moonMap}";
               SKY_PALETTE = live ../palette/palette.toml; # live, with palette.py next to it
+              SKY_LAST = "/var/lib/sky/last.png"; # lock screen + greeter wallpaper
             };
 
             sky = pkgs.writeShellScriptBin "sky" ''

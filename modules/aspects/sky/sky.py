@@ -14,6 +14,9 @@ Frames go to the `delorianec/sky` Noctalia plugin over its pixel-stream socket
 
   sky.py                                   companion (systemd user unit `sky`)
   sky.py --once out.png [--at ISO-TIME]    render one frame to a PNG
+
+The companion also keeps the latest frame as a PNG at SKY_LAST (every LAST_EVERY s, and when it
+stops): the lock screen's and the login screen's wallpaper.
 """
 
 import argparse
@@ -24,6 +27,7 @@ import mmap
 import os
 import re
 import selectors
+import signal
 import socket
 import struct
 import sys
@@ -36,7 +40,7 @@ import cairo
 import numpy as np
 from sgp4.api import Satrec, SatrecArray
 from skyfield import almanac
-from skyfield.api import Star, load, load_file, wgs84
+from skyfield.api import EarthSatellite, Star, load, load_file, wgs84
 
 env = os.environ
 LAT, LON = float(env["SKY_LAT"]), float(env["SKY_LON"])
@@ -51,13 +55,25 @@ LINES = env.get("SKY_LINES", "1") == "1"
 NAMES = env.get("SKY_NAMES", "1") == "1"
 FONT = env.get("SKY_FONT", "Iosevka NF")
 GRID = env.get("SKY_GRID", "1") == "1"  # right ascension / declination lines
+READOUT = env.get("SKY_READOUT", "1") == "1"  # the chart's legend, top left: Sun, Moon, planets, passes
+# The desktop's layout (logical px at 1080p), shared with Noctalia's widgets (noctalia/config.toml):
+# the readout sits bottom right, the PC stats bottom left, in the same 14 px text, no boxes.
+MARGIN_X, MARGIN_BOTTOM = 110, 100
+BOX_TEXT = 14  # Noctalia's body text
+BAR = 40  # the bar's height plus a little: edge arrows stay below it
 CACHE = Path(env.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "sky"
 RUN = Path(env.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "sky"
 
 BASE_EVERY = 60
+MOON_MILKY = 0.4  # how much of the Milky Way a full Moon leaves
+DUSK = (4.5, 8.0)  # satellites fade in as the Sun goes this far below the horizon (degrees)
+SHADOW_EDGE = 120  # km of track over which a satellite fades into Earth's shadow
+LAST = env.get("SKY_LAST", "")  # where to keep the latest frame; empty: don't
+LAST_EVERY = 300
 TLE_EVERY = 6 * 3600  # CelesTrak asks for no more than every 2 h
 # Always drawn (dim while in Earth's shadow) and labelled. Hubble never rises at Lublin's latitude.
 NAMED = {25544: "ISS", 48274: "TIANGONG"}
+STATION = "\U000F1383"  # Nerd Font md-space_station, before their names
 # Plus CelesTrak's ~150 brightest satellites, drawn only when they'd really be visible.
 PLANETS = {"VENUS": ("venus", -4.2), "JUPITER": ("jupiter barycenter", -2.4), "MARS": ("mars", 0.5),
            "SATURN": ("saturn barycenter", 0.7), "MERCURY": ("mercury", 0.0)}
@@ -78,7 +94,8 @@ import palette  # noqa: E402
 oklch = palette.oklch
 P = palette.load(PALETTE)
 LINE, LABEL, MILKY = oklch(*P["line"]), oklch(*P["text_dim"]), oklch(*P["text_dim"])
-GOLD, GOLD_DIM = oklch(*P["gold"]), oklch(*P["gold_dim"])
+TEXT = oklch(*P["text"])  # the readout's values
+GOLD, GOLD_DIM = oklch(*P["accent"]), oklch(*P["accent_dim"])  # the selected accent
 SAT, MOON = oklch(*P["text"]), oklch(*P["text"])
 
 
@@ -199,7 +216,7 @@ def satellites():
 
 
 def sat_altaz(sats, times):
-    """Alt/az (n_sats × n_times, degrees) and sunlit mask for every satellite at `times`."""
+    """Alt/az (n_sats × n_times, degrees) and sunlight (0–1) for every satellite at `times`."""
     t = ts.from_datetimes(times)
     whole = np.floor(t.ut1)
     err, pos, _ = sats["arr"].sgp4(whole, t.ut1 - whole)  # TEME km
@@ -217,9 +234,11 @@ def sat_altaz(sats, times):
     sun_dir = earth.at(t[0]).observe(sun).position.km
     sun_dir = sun_dir / np.linalg.norm(sun_dir)
     along = pos[:, 0] @ sun_dir
-    lit = (along > 0) | (np.linalg.norm(pos[:, 0] - along[:, None] * sun_dir, axis=-1) > 6371)
+    # Into Earth's shadow over ~120 km of track (~15 s), not at once: about how they really dim.
+    off_axis = np.linalg.norm(pos[:, 0] - along[:, None] * sun_dir, axis=-1)
+    light = np.where(along > 0, 1.0, np.clip((off_axis - 6371) / SHADOW_EDGE + 0.5, 0, 1))
     alt[err != 0] = -90
-    return alt, az, lit
+    return alt, az, light
 
 
 # ── Geometry: looking straight up ────────────────────────────────────────────
@@ -280,11 +299,11 @@ def text_width(cr, text, size=11.5, spacing=0.8):
     return sum(cr.text_extents(ch).x_advance for ch in text) + spacing * S * (len(text) - 1)
 
 
-def label(cr, x, y, text, alpha=TEXT_ALPHA, size=11.5, spacing=0.8, align="left"):
+def label(cr, x, y, text, alpha=TEXT_ALPHA, size=11.5, spacing=0.8, align="left", color=None):
     """Small uppercase type with tracking; returns its width."""
     total = text_width(cr, text, size, spacing)
     x -= total if align == "right" else total / 2 if align == "center" else 0
-    cr.set_source_rgba(*LABEL[:3], alpha)
+    cr.set_source_rgba(*(color or LABEL)[:3], alpha)
     for ch in text.upper():
         cr.move_to(x, y)
         cr.show_text(ch)
@@ -317,6 +336,36 @@ def callout(cr, x, y, r, text, placed):
     cr.set_line_cap(cairo.LINE_CAP_BUTT)
     cr.set_source_rgba(*LABEL[:3], 0.45)
     cr.stroke()
+
+
+def edge_arrow(cr, az, color, text):
+    """A station off screen: a chevron at the screen's edge pointing its way, its name just inside.
+    The direction from the centre depends only on azimuth in this projection, so it holds even for
+    a station far below the horizon (where projecting its altitude would run off to infinity)."""
+    ex, ey = project(0.0, az)
+    dx, dy = float(ex) - CX, float(ey) - CY
+    n = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / n, dy / n
+    m, top = 16 * S, (16 + BAR) * S
+    tx = ((W / 2 - m) / abs(ux)) if ux else math.inf
+    ty = (((CY - top) if uy < 0 else (H / 2 - m)) / abs(uy)) if uy else math.inf
+    t = min(tx, ty)
+    px, py = CX + t * ux, CY + t * uy
+    vx, vy = -uy, ux
+    size = 6 * S
+    cr.move_to(px - ux * size + vx * size, py - uy * size + vy * size)
+    cr.line_to(px, py)
+    cr.line_to(px - ux * size - vx * size, py - uy * size - vy * size)
+    cr.set_line_width(1.6 * S)
+    cr.set_line_cap(cairo.LINE_CAP_ROUND)
+    cr.set_line_join(cairo.LINE_JOIN_ROUND)
+    cr.set_source_rgba(*color[:3], 0.9)
+    cr.stroke()
+    # The name inward from the chevron, kept on screen.
+    width = text_width(cr, text)
+    lx = min(max(px - ux * (size + 6 * S + width / 2), m + width / 2), W - m - width / 2)
+    ly = min(max(py - uy * (size + 12 * S) + 4 * S, top + 10 * S), H - m)
+    label(cr, lx, ly, text, align="center")
 
 
 def star_radius(mag):
@@ -470,6 +519,85 @@ def draw_milky_way(cr, surf, alt, az, darkness):
     surf.mark_dirty()
 
 
+# ── Readout: the chart's legend ──────────────────────────────────────────────
+_readout = {"day": None, "sun": "", "passes_at": 0.0, "passes": {}}
+PHASES = ["NEW", "WAXING CRESCENT", "FIRST QUARTER", "WAXING GIBBOUS", "FULL", "WANING GIBBOUS",
+          "LAST QUARTER", "WANING CRESCENT"]
+
+
+def _local(t):
+    return t.utc_datetime().astimezone().strftime("%H:%M")
+
+
+def _sun_today(t):
+    """Today's sunrise and sunset, local time; computed once a day."""
+    day = t.utc_datetime().astimezone().date()
+    if _readout["day"] != day:
+        start = datetime.combine(day, datetime.min.time()).astimezone()
+        t0, t1 = ts.from_datetime(start), ts.from_datetime(start + timedelta(days=1))
+        observer = eph["earth"] + site
+        rise, _ = almanac.find_risings(observer, sun, t0, t1)
+        sets, _ = almanac.find_settings(observer, sun, t0, t1)
+        parts = ([f"RISE {_local(rise[0])}"] if len(rise) else []) + ([f"SET {_local(sets[0])}"] if len(sets) else [])
+        _readout.update(day=day, sun="  ".join(parts) or "NO RISE OR SET")
+    return _readout["sun"]
+
+
+def _passes(t):
+    """The next pass above 10° of each station in the coming day; recomputed every 10 minutes."""
+    if time.time() - _readout["passes_at"] < 600:
+        return _readout["passes"]
+    _readout["passes_at"] = time.time()
+    found = {}
+    text = (CACHE / "tle.txt").read_text() if (CACHE / "tle.txt").exists() else ""
+    rows = [r.rstrip() for r in text.splitlines() if r.strip()]
+    for i in range(len(rows) - 1):
+        if rows[i].startswith("1 ") and rows[i + 1].startswith("2 ") and int(rows[i][2:7]) in NAMED:
+            name = NAMED[int(rows[i][2:7])]
+            sat = EarthSatellite(rows[i], rows[i + 1], name, ts)
+            times, events = sat.find_events(site, t, t + 1.0, altitude_degrees=10.0)
+            for k, ev in enumerate(events):
+                if ev == 0:  # rises above 10°: the next pass starts
+                    peak = next((times[j] for j in range(k, len(events)) if events[j] == 1), times[k])
+                    alt = (sat - site).at(peak).altaz()[0].degrees
+                    found[name] = f"{_local(times[k])}  MAX {alt:.0f}°"
+                    break
+            found.setdefault(name, "NONE IN 24 H")
+    _readout["passes"] = found
+    return found
+
+
+def draw_readout(cr, t, moon_alt, illum):
+    """The chart's legend, bottom right, in Noctalia's desktop-widget text (14 px, no box), keys
+    and values meeting at one gap. Returns the area it takes."""
+    lst = (t.gmst + LON / 15) % 24
+    phase = float(almanac.moon_phase(eph, t).degrees)
+    rows = [("LST", f"{int(lst):02d}:{int(lst % 1 * 60):02d}"),
+            ("SUN", _sun_today(t)),
+            ("MOON", f"{PHASES[int((phase + 22.5) // 45) % 8]}  {illum * 100:.0f}%  {'UP' if moon_alt > 0 else 'DOWN'}")]
+    up = [name for name, (key, _) in PLANETS.items() if altaz(eph[key], t)[0] > 0]
+    rows.append(("PLANETS", "  ".join(up) or "NONE UP"))
+    try:
+        rows += [(f"{STATION} {name}", when) for name, when in _passes(t).items()]
+    except Exception as e:  # no elements yet, or skyfield trouble: the rest still shows
+        print(f"sky: passes: {e}", file=sys.stderr)
+    place = f"{PLACE.upper()}  {abs(LAT):.2f}°{'N' if LAT >= 0 else 'S'} {abs(LON):.2f}°{'E' if LON >= 0 else 'W'}"
+    rows.insert(0, ("SKY", place))
+
+    # Two columns meeting at one gap: keys right-aligned to it, values left-aligned from it.
+    size, line, gap = BOX_TEXT, BOX_TEXT * 1.6, 8 * S
+    val_w = max(text_width(cr, v, size, 0) for _, v in rows)
+    key_w = max(text_width(cr, k, size, 0) for k, _ in rows)
+    right, bottom = W - MARGIN_X * S, H - MARGIN_BOTTOM * S
+    mid = right - val_w - gap  # the gap's left edge
+    top = bottom - line * len(rows) * S
+    for i, (k, v) in enumerate(rows):
+        y = top + (line * i + size * 1.05) * S
+        label(cr, mid, y, k, 1.0, size=size, spacing=0, align="right")
+        label(cr, mid + 2 * gap, y, v, 1.0, size=size, spacing=0, color=TEXT)
+    return (mid - key_w - gap, top - gap, right + gap, bottom + gap)
+
+
 def render_base(now):
     t = ts.from_datetime(now)
     sun_alt, sun_az = altaz(sun, t)
@@ -491,8 +619,8 @@ def render_base(now):
     px[:] = np.clip(px.astype(np.int16) + DITHER_NOISE, 0, 255).astype(np.uint8)
     surf.mark_dirty()
 
-    if lim > 4.8 and FAINT is not None:
-        draw_milky_way(cr, surf, *altaz(FAINT, t), min(1.0, (lim - 4.8) / 1.2))
+    if FAINT is not None:  # moonlight dims it (to MOON_MILKY under a full Moon) but never hides it
+        draw_milky_way(cr, surf, *altaz(FAINT, t), 1.0 - (1.0 - MOON_MILKY) * moon_bright)
 
     alt, az = altaz(STARS, t)
     x, y = project(alt, az)
@@ -517,15 +645,22 @@ def render_base(now):
                 cr.line_to(x[j] - ux * gj, y[j] - uy * gj)
             cr.set_source_rgba(*color[:3], a)
             cr.stroke()
+    placed = []  # label boxes, so callouts can dodge each other
+    if READOUT:  # before the labels, so they all steer around it
+        placed.append(draw_readout(cr, t, moon_alt, illum))
     if NAMES and dark:  # constellation names, very faint, at the middle of their visible stars
         for con, idx in MEMBERS.items():
             idx = [i for i in idx if on_screen(x[i], y[i])]
             if len(idx) >= 3:
-                label(cr, float(np.mean(x[idx])), float(np.mean(y[idx])), CON_NAMES.get(con, con), 0.16,
-                      size=11, spacing=2.5, align="center")
+                cx_, cy_ = float(np.mean(x[idx])), float(np.mean(y[idx]))
+                name = CON_NAMES.get(con, con)
+                half = text_width(cr, name, 11, 2.5) / 2 + 8 * S
+                if any(cx_ + half > b[0] and cx_ - half < b[2] and cy_ + 8 * S > b[1] and cy_ - 14 * S < b[3]
+                       for b in placed):
+                    continue
+                label(cr, cx_, cy_, name, 0.16, size=11, spacing=2.5, align="center")
 
     vis = np.where((MAG < lim + 0.6) & on_screen(x, y, 10))[0]
-    placed = []  # label boxes, so callouts can dodge each other
     twinkle = []
     for i in vis:
         fade = min(1.0, (lim + 0.6 - MAG[i]) / 1.2)
@@ -555,7 +690,8 @@ def render_base(now):
     if on_screen(*project(moon_alt, moon_az), 40 * S):
         draw_moon(cr, t, moon_alt, moon_az, sun_alt, sun_az, illum, 26 * S)
 
-    return {"surface": surf, "twinkle": twinkle, "bg": zen, "sun_alt": float(sun_alt), "labels": placed}
+    return {"surface": surf, "twinkle": twinkle, "bg": zen, "sun_alt": float(sun_alt), "labels": placed,
+            "readout": placed[0] if READOUT else None}
 
 
 def render_frame(base, now, frame, frame_no):
@@ -571,32 +707,47 @@ def render_frame(base, now, frame, frame_no):
             cr.fill()
 
     shown = False
+    if base["readout"]:  # satellites pass behind the readout's box, not over it
+        x0, y0, x1, y1 = base["readout"]
+        cr.rectangle(0, 0, W, H)
+        cr.rectangle(x0, y0, x1 - x0, y1 - y0)
+        cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        cr.clip()
     sats = satellites()
     if sats["arr"] is not None:
-        alt, az, lit = sat_altaz(sats, [now - timedelta(seconds=3 * k) for k in range(16)])
-        dark = base["sun_alt"] < -6
+        alt, az, light = sat_altaz(sats, [now - timedelta(seconds=3 * k) for k in range(16)])
+        # How dark the sky is for them: fading in through dusk (Sun 4.5° → 8° down), not at a line.
+        sun_alt = float(altaz(sun, ts.from_datetime(now))[0])
+        dark = min(1.0, max(0.0, (-sun_alt - DUSK[0]) / (DUSK[1] - DUSK[0])))
+        seen = light * dark  # 0: invisible, 1: sunlit against a dark sky
         sx, sy = project(alt[:, 0], az[:, 0])
-        for i in np.where(on_screen(sx, sy, 20) & (alt[:, 0] > -60))[0]:
-            named, visible = sats["named"][i], bool(lit[i] and dark)
-            if not named and not visible:
-                continue  # unnamed ones only when they're sunlit against a dark sky
+        in_view = on_screen(sx, sy, 20) & (alt[:, 0] > -60)
+        shade = lambda v: tuple(a + (b - a) * v for a, b in zip(GOLD_DIM, GOLD))
+        for i in np.where(sats["named"] & ~in_view)[0]:  # stations elsewhere: an arrow at the edge
+            if NAMES:
+                edge_arrow(cr, float(az[i, 0]), shade(float(seen[i])), f"{STATION} {sats['names'][i]}")
+        for i in np.where(in_view)[0]:
+            named, v = bool(sats["named"][i]), float(seen[i])
+            if not named and v < 0.01:
+                continue  # unnamed ones only as far as they're sunlit against a dark sky
             shown = True
-            color = (GOLD if visible else GOLD_DIM) if named else SAT
+            color = shade(v) if named else SAT
+            fade = 1.0 if named else v
             tx, ty = project(alt[i], az[i])
             cr.set_line_width((1.6 if named else 1.1) * S)
             cr.set_line_cap(cairo.LINE_CAP_ROUND)
             for k in range(15):  # 45 s of trail, fading out
                 cr.move_to(tx[k], ty[k])
                 cr.line_to(tx[k + 1], ty[k + 1])
-                cr.set_source_rgba(*color[:3], (0.55 if named else 0.35) * (1 - k / 15))
+                cr.set_source_rgba(*color[:3], (0.55 if named else 0.35) * (1 - k / 15) * fade)
                 cr.stroke()
             x0, y0 = float(tx[0]), float(ty[0])
-            glow(cr, x0, y0, (12 if named else 7) * S, color, 0.35 if visible else 0.15)
+            glow(cr, x0, y0, (12 if named else 7) * S, color, (0.15 + 0.2 * v) if named else 0.35 * v)
             cr.arc(x0, y0, (2.6 if named else 1.6) * S, 0, 2 * math.pi)
-            cr.set_source_rgba(*color[:3], 1 if (named or visible) else 0.7)
+            cr.set_source_rgba(*color[:3], fade)
             cr.fill()
             if named and NAMES:
-                callout(cr, x0, y0, 2.6 * S, sats["names"][i], list(base["labels"]))
+                callout(cr, x0, y0, 2.6 * S, f"{STATION} {sats['names'][i]}", list(base["labels"]))
 
     frame.flush()
     return shown
@@ -687,6 +838,19 @@ def copy_rgb(frame, out):
     out[..., :3] = src[..., 2::-1]
 
 
+def save_last(frame):
+    """The frame as SKY_LAST, replaced atomically so readers never see half a PNG."""
+    if not LAST:
+        return
+    tmp = LAST + ".tmp"
+    try:
+        frame.write_to_png(tmp)
+        os.chmod(tmp, 0o644)  # the greeter reads it as another user
+        os.replace(tmp, LAST)
+    except OSError as e:
+        print(f"sky: can't save {LAST}: {e}", file=sys.stderr)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--once", metavar="PNG")
@@ -702,22 +866,38 @@ def main():
         return
 
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
-    stream = Stream(RUN / "stream.sock")
-    base, base_at, frame_no, shown = None, 0.0, 0, False
-    while True:
-        start = time.time()
-        now = datetime.now(timezone.utc)
-        if base is None or start - base_at >= BASE_EVERY:
-            base, base_at = render_base(now), start
-        if stream.wants_frame():
-            shown = render_frame(base, now, frame, frame_no)
-            frame_no += 1
-            idx = stream.target()
-            copy_rgb(frame, stream.bufs[idx][2])
-            stream.push(idx)
-        deadline = start + 1 / (FPS_PASS if shown else FPS)
-        while (left := deadline - time.time()) > 0:
-            stream.poll(left)
+    # One stream per viewer: the background layer, and the lock screen's widget (plugin `lock`).
+    streams = [Stream(RUN / "stream.sock"), Stream(RUN / "lock.sock")]
+    base, base_at, frame_no, shown, last_at = None, 0.0, 0, False, 0.0
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # systemd stops us: save the last frame
+    try:
+        while True:
+            start = time.time()
+            now = datetime.now(timezone.utc)
+            if base is None or start - base_at >= BASE_EVERY:
+                base, base_at = render_base(now), start
+            wanting = [st for st in streams if st.wants_frame()]
+            if wanting:
+                shown = render_frame(base, now, frame, frame_no)
+                frame_no += 1
+                for st in wanting:
+                    idx = st.target()
+                    copy_rgb(frame, st.bufs[idx][2])
+                    st.push(idx)
+            if not wanting and start - last_at >= LAST_EVERY:
+                render_frame(base, now, frame, frame_no)  # nobody's watching, but keep SKY_LAST fresh
+            if start - last_at >= LAST_EVERY:
+                save_last(frame)
+                last_at = start
+            deadline = start + 1 / (FPS_PASS if shown else FPS)
+            while (left := deadline - time.time()) > 0:
+                for st in streams:  # each waits a share; together no longer than the frame
+                    st.poll(left / len(streams))
+                    left = deadline - time.time()
+    finally:
+        if base is not None:
+            render_frame(base, datetime.now(timezone.utc), frame, frame_no)
+            save_last(frame)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ version     = "1.0.0"
 plugin_api  = 59
 author      = "delorianec"
 icon        = "moon-stars"
-description = "The real sky overhead as a live background. Frames come from the `sky` companion (sky.py)."
+description = "The real sky overhead as a live background and lock screen. Frames come from the `sky` companion (sky.py)."
 
 # Full-screen background: the companion's pixel stream.
 [[layer]]
@@ -15,3 +15,9 @@ anchors        = ["top", "bottom", "left", "right"]
 exclusive_zone = -1
 click_through  = true
 visible        = true
+
+# The same sky on the lock screen, as a lockscreen widget (delorianec/sky:lock) behind the login
+# box; its own stream, so the background keeps its own.
+[[desktop_widget]]
+id    = "lock"
+entry = "lock.luau"
