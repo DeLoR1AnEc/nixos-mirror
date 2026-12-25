@@ -54,9 +54,17 @@ modules/
   aspects/<name>.nix       an aspect
   aspects/<name>/<name>.nix  an aspect with data files next to it (configs, TOML, Lua, Python)
   aspects/palette/         palette.toml (every color) + palette.py (conversion, exporters, checks)
+  aspects/icons.nix        cursor (Posy Mono) + symbolic icons the bar's tray needs (Bitwarden, Vesktop)
   aspects/umbriel/         config.toml (all defaults), keybinds.toml, rules.toml
   aspects/noctalia/        config.toml (all defaults), theme.toml, plugins.toml, greeter
   aspects/sky/             sky.py (live sky renderer) + plugins/sky (its Noctalia plugin)
+  aspects/terminal/        foot.ini (live)
+  aspects/browser/         LibreWolf: policies, userChrome.css + userContent.css (live, linked into
+                           every profile by the `librewolf-chrome` user service; colors: palette.css)
+  aspects/shell/           config.nu, starship.toml (live), CLI toolbox
+  aspects/music.nix        MPD (user service, ~/music) + mpd-mpris; `music` for the Mod+X keybinds
+  aspects/ascii/           ascii.py: `galaxy`, `blackhole` (terminal animations); galaxy.png (Noctalia
+                           wallpaper → control center card) and fastfetch's logo, rendered at build time
 .sops.yaml                 sops recipients (age public keys of hosts and users)
 Justfile, utils.nu         workflows (nushell)
 ```
@@ -117,6 +125,8 @@ pick up edits on save, no switch. Use it for hand-edited configs of hot-reloadin
 | `noctalia/{config,theme,plugins}.toml` | palette → Noctalia/Umbriel/greeter (generated files), `noctalia/greeter.toml` |
 | `sky/plugins/sky/*.luau` | new env vars or data for the sky (`sky.nix`) |
 | `sky/sky.py`, `palette/palette.toml` for the sky: after `systemctl --user restart sky` | |
+| `terminal/foot.ini`, `shell/config.nu`, `shell/starship.toml`: new windows/shells | foot colors (from the palette) |
+| `accent <name>` (Noctalia, Umbriel, sky) | the greeter's accent |
 
 A switch replaces generated files' symlinks, which Umbriel and Noctalia don't notice (they watch
 for edits). The `palette-reload` user service (in `<palette>`) has those files as restart
@@ -127,7 +137,12 @@ triggers and runs `umbriel msg config-reload` and `noctalia msg config-reload`.
   (skipped: options without a default, `<name>`/`[]` templates, `drm`, `include`, `environment`,
   `events`, `global_shortcuts`, keybinds, empty `""`/`[]` values). Customize by editing values in it.
 - It includes `keybinds.toml` and `rules.toml` by their `/config` paths (live), and optionally
-  `~/.config/umbriel/colors.toml` (palette) and `outputs.toml` (host `outputs`), both generated.
+  `~/.config/umbriel/colors.toml` (palette; `accents/<name>.toml` after `accent <name>`) and
+  `outputs.toml` (host `outputs`, plus `workspaces = "global"`), both generated.
+- `window-opacity` (`Mod+A`, `umbriel/window-opacity.py`) cycles the focused app's opacity and writes
+  window rules to `~/.local/state/umbriel/opacity.toml` (included last, optional). Per app: Umbriel
+  1.1.0 rules can't match one window (no window-id match, no runtime opacity action).
+- Workspaces are five named ones, α–ε (`[[workspace]]` in `config.toml`); keybinds use the names.
 - Merge rule: includes first, **the including file wins**. So `config.toml` must not contain
   `[colors…]`, or it overrides the palette. Defining `[keybinds]` replaces Umbriel's built-in set.
 - Validate before saving: `umbriel config validate -c <file>`. A config error at startup makes
@@ -138,9 +153,11 @@ triggers and runs `umbriel msg config-reload` and `noctalia msg config-reload`.
   empty `NOCTALIA_CONFIG_HOME`/`NOCTALIA_STATE_HOME` (Noctalia's `example.toml` is not the real
   defaults). Skipped: hooks, plugins, plugin_settings, empty values. One deliberate non-default:
   `shell.polkit_agent = true` (Noctalia is the session's polkit agent).
-- It includes `theme.toml` (`source = "custom"`, `custom_palette = "Sagittarius"`) and
+- It includes `theme.toml` (`source = "custom"`, `custom_palette = "Sagittarius"` or
+  `"Sagittarius-<accent>"`) and
   `plugins.toml` (the sky plugin as a `path` source) from `/config`.
 - `~/.local/state/noctalia/settings.toml` (GUI changes) loads last and **wins over every file**.
+  `Mod+B` toggles `bar.default.enabled` there (instant, unlike `bar-toggle`'s slide).
   If a config change seems ignored, look there; picking a palette or moving a widget in the GUI
   writes an override. Back it up before editing it.
 - Validate: `noctalia config validate <file>`. Merged view: `noctalia config export full`.
@@ -153,27 +170,57 @@ triggers and runs `umbriel msg config-reload` and `noctalia msg config-reload`.
   greeter's `sync.toml`.
 
 ### Palette (`aspects/palette`)
-- `palette.toml` holds the rice's 13 colors in OKLCH: 10 UI (`sky surface raised line text_dim
-  text gold gold_dim alert teal`) + 3 terminal hues (`green blue magenta`). Don't add colors or
-  per-consumer shades; map roles onto these in `palette.py` (`noctalia()`, `umbriel()`, `terminal()`).
+- `palette.toml` holds the rice's colors in OKLCH: 9 UI (`sky surface raised line text_dim text
+  gold alert teal`; `gold` = warnings + terminal yellow) + 3 terminal hues (`green blue magenta`),
+  plus `[accents.<name>]` pairs (`accent`, `accent_dim`), one selected by `accent = "<name>"`.
+  Don't add colors or per-consumer shades; map roles onto these in `palette.py` (`noctalia()`,
+  `umbriel()`, `terminal()`). `load(path, accent)` returns the base colors plus one accent pair.
+- `accent` (a command, from `<palette>`) lists accents; `accent <name>` switches live: it edits
+  `palette.toml`'s selection, `noctalia/theme.toml`'s `custom_palette` (`Sagittarius-<name>`) and
+  `umbriel/config.toml`'s colors include (`~/.config/umbriel/accents/<name>.toml`), then restarts the
+  sky. Every accent's files are prebuilt; the greeter and `Sagittarius.json`/`colors.toml` follow the
+  selection on the next rebuild.
 - `python3 -B modules/aspects/palette/palette.py check modules/aspects/palette/palette.toml` must
   print `all good` (sRGB gamut, WCAG 4.5:1 for text roles and all terminal slots, no duplicates).
 - Consumers: Noctalia palette JSON (with derived terminal colors), all 38 Umbriel color options,
   the greeter's `[appearance.palette]`, the sky (reads `palette.toml` live).
+- No icon theme: apps keep their own icons. The bar's tray uses symbolic icons (monochrome, text
+  color); apps without a `<app>-symbolic` icon get one drawn in `<icons>`.
 
 ### Sky (`aspects/sky`)
 - `sky.py` runs as the `sky` user service: renders the real sky overhead at the host's `location`
   (stereographic from the zenith, always night, ground invisible) and streams frames to the
   `delorianec/sky` Noctalia plugin (`[[layer]]` on the background layer, `ui.pixelStream`) over
   `$XDG_RUNTIME_DIR/sky/stream.sock` (SOCK_SEQPACKET + memfd). The plugin hides Noctalia's wallpaper.
+  A second stream, `lock.sock`, feeds the plugin's `lock` desktop widget, placed full-screen as the
+  bottom lockscreen widget (`[lockscreen_widgets]` in noctalia/config.toml): the live sky when locked.
 - Data is pinned in `sky.nix`: JPL DE421 ephemeris, HYG v4.1 stars (naked-eye set + mag 6.5–8.5
   for the Milky Way), Stellarium constellation lines/names, NASA LRO Moon map. Only network use:
   CelesTrak element sets (ISS, Tiangong, the ~150 "visual" satellites), cached 6 h, 30 min backoff.
+- It keeps its latest frame at `SKY_LAST` = `/var/lib/sky/last.png` (every 5 min and on SIGTERM,
+  atomically, mode 0644): Noctalia's `lockscreen.wallpaper` and the greeter's `[appearance.wallpaper]`.
+  `/var/lib/sky` is `root:users 0775` (tmpfiles in `sky.nix`), preserved, readable by the greeter.
+- ISS and Tiangong off screen get a chevron at the screen edge pointing their way (`edge_arrow`).
+- Moonlight dims the Milky Way but never hides it: `MOON_MILKY` is what a full Moon leaves (0.4).
+- Satellites fade, never pop: in through dusk (`DUSK`, the Sun 4.5° → 8° down, computed every frame)
+  and into Earth's shadow over `SHADOW_EDGE` km of track (`sat_altaz` returns sunlight 0–1).
+- The readout (`draw_readout`, `SKY_READOUT`) sits bottom right, drawn in the base layer once a minute
+  in Noctalia's desktop-widget text (`BOX_TEXT`, `MARGIN_*`, kept in step with `noctalia/config.toml`);
+  its area goes into `placed` first so labels dodge it, and satellites are clipped out of it.
+- Noctalia desktop widgets: no explicit `box_width/height` on text widgets (a box scales the content,
+  so sizes stop matching); only the clock has one, to be big. Each widget sets `output` and `placement_width/height`:
+  without them Noctalia fills them in and saves the whole layout to `settings.toml`, which then wins
+  (check there if positions stop following config.toml). Saving config.toml doesn't move widgets
+  already placed: run `noctalia msg config-reload`. `umbriel layers --json` shows where they are.
 - Tunables are env vars at the top of `sky.py` (`SKY_UP`, `SKY_ZOOM`, `SKY_STRETCH`, `SKY_FPS`, …).
 - Test without touching the screen: `sky --once <png> [--at ISO-TIME]`. Imports must not write
   `__pycache__` into the repo (`sys.dont_write_bytecode`, `python3 -B`).
 
 ### Pitfalls seen here
+- Don't restart Noctalia (`systemctl --user restart noctalia`) while tray apps run: it's the tray's
+  host, and Electron apps (Vesktop) crash when it goes away; Steam's tray icon is lost too. Prefer
+  `noctalia msg config-reload`. A switch doesn't refresh Noctalia's icon lookup (it watches icon dirs,
+  and a switch only repoints /run/current-system), so new icons from `<icons>` show after a re-login.
 - `hjem-activate` "differ from the old manifest while clobber is disabled": something replaced a
   file hjem manages. Find what wrote it before deleting anything (once it was nix-maid's leftover
   `~/.config/user-tmpfiles.d`, re-linking files on every activation).

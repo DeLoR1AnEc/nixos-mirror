@@ -63,7 +63,8 @@ A night-sky star chart: Umbriel and Noctalia carry the look, apps just get dark 
 
 | What | Where | Applies |
 |---|---|---|
-| Colors (13, OKLCH) | `modules/aspects/palette/palette.toml` | rebuild + switch (sky: restart it) |
+| Colors (OKLCH) | `modules/aspects/palette/palette.toml` | rebuild + switch (sky: restart it) |
+| Accent (5 to pick from) | `accent` lists them, `accent <name>` | at once (login screen: rebuild + switch) |
 | Umbriel | `modules/aspects/umbriel/config.toml`, `keybinds.toml`, `rules.toml` | on save |
 | Noctalia | `modules/aspects/noctalia/config.toml`, `theme.toml`, `plugins.toml` | on save |
 | Login screen | `modules/aspects/noctalia/greeter.toml` | rebuild + switch |
@@ -151,5 +152,3 @@ from `passwords.<user>`:
 ```nu
 mkpasswd -m yescrypt   # paste the output as passwords.<user> in secrets.yaml
 ```
-
-Once that works, delete the user's fallback `hashedPassword` from `users.nix`.
