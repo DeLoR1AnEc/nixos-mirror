@@ -19,7 +19,7 @@ that hosts and users pick from.
 | | |
 |---|---|
 | **Structure** | [den](https://github.com/vic/den) + [import-tree](https://github.com/vic/import-tree): every file under `modules/` is loaded |
-| **Desktop** | [Umbriel](https://github.com/noctalia-dev/umbriel) compositor, [Noctalia](https://github.com/noctalia-dev/noctalia) shell and greeter, [Luciole](https://github.com/noctalia-dev/luciole) files |
+| **Desktop** | [Umbriel](https://github.com/noctalia-dev/umbriel) compositor, [Noctalia](https://github.com/noctalia-dev/noctalia) shell and greeter, [Luciole](https://github.com/noctalia-dev/luciole) files, a live sky background ([skyfield](https://rhodesmill.org/skyfield/)) |
 | **Home** | [hjem](https://github.com/feel-co/hjem) |
 | **Nix** | [Lix](https://lix.systems), [nh](https://github.com/nix-community/nh) |
 | **Disks** | [disko](https://github.com/nix-community/disko), [nixos-facter](https://github.com/nix-community/nixos-facter), tmpfs root with [preservation](https://github.com/nix-community/preservation) |
@@ -55,6 +55,32 @@ Run from the repo root. Recipes run in nushell.
 | `just unlock` | Hand `/config` to your user after an install |
 | `just color` | Print the terminal colour palette |
 | `just power` | Battery level |
+
+## Desktop
+
+A night-sky star chart: Umbriel and Noctalia carry the look, apps just get dark mode. Details in
+[docs/rice.md](docs/rice.md).
+
+| What | Where | Applies |
+|---|---|---|
+| Colors (13, OKLCH) | `modules/aspects/palette/palette.toml` | rebuild + switch (sky: restart it) |
+| Umbriel | `modules/aspects/umbriel/config.toml`, `keybinds.toml`, `rules.toml` | on save |
+| Noctalia | `modules/aspects/noctalia/config.toml`, `theme.toml`, `plugins.toml` | on save |
+| Live sky background | `modules/aspects/sky/sky.py` | `systemctl --user restart sky` |
+
+Both `config.toml` files start as every option at its default; change values in place.
+
+```nu
+python3 modules/aspects/palette/palette.py check modules/aspects/palette/palette.toml   # gamut + contrast
+umbriel config validate                    # before trusting an Umbriel edit
+noctalia config validate modules/aspects/noctalia/config.toml
+sky --once ~/sky.png                       # render the sky to a file
+journalctl --user -u sky -f                # sky log
+```
+
+> [!NOTE]
+> Changes made in Noctalia's settings GUI are saved to `~/.local/state/noctalia/settings.toml`
+> and win over the files here. If an edit seems to do nothing, check that file.
 
 ## Installing
 

@@ -52,7 +52,11 @@ modules/
   hosts/<host>/facter.json hardware report
   hosts/installer/         install ISO (also a den host) + install.nu
   aspects/<name>.nix       an aspect
-  aspects/<name>/<name>.nix  an aspect with data files next to it (configs, TOML, Lua)
+  aspects/<name>/<name>.nix  an aspect with data files next to it (configs, TOML, Lua, Python)
+  aspects/palette/         palette.toml (every color) + palette.py (conversion, exporters, checks)
+  aspects/umbriel/         config.toml (all defaults), keybinds.toml, rules.toml
+  aspects/noctalia/        config.toml (all defaults), theme.toml, plugins.toml, greeter
+  aspects/sky/             sky.py (live sky renderer) + plugins/sky (its Noctalia plugin)
 .sops.yaml                 sops recipients (age public keys of hosts and users)
 Justfile, utils.nu         workflows (nushell)
 ```
@@ -61,7 +65,8 @@ Conventions:
 - One aspect per file, `den.aspects.<name>`. Sub-aspects via `_.<sub>`, referenced as
   `<name/sub>` (angle brackets need `__findFile` in the module args).
 - An aspect with data files gets a directory and the file `<name>/<name>.nix`, not `default.nix`.
-- Helper `.nix` files that aren't modules start with `_` so import-tree skips them.
+- Helper `.nix` files that aren't modules start with `_` so import-tree skips them. Non-`.nix` files
+  (TOML, Python, Luau) are never loaded as modules, so they need no prefix.
 - Host roles: `<presets/desktop>` bundles what a graphical machine needs; heavy or
   machine-specific aspects (art, engineering, gaming, `<virtualisation/wolf>`) go on the host.
 - Keep comments short and useful; no commented-out code.
@@ -81,7 +86,9 @@ Conventions:
 - Need per-user host config? A `{ user, ... }:` function inside a host-included aspect's
   `includes` (see `aspects/sync.nix`). Need host data in user config? `{ host, ... }:` (see
   `aspects/umbriel/umbriel.nix` reading `host.outputs`).
-- Host facts are schema options in `den.nix` (`den.schema.host.options`), set in `den.hosts`.
+- Host facts are schema options in `den.nix` (`den.schema.host.options`), set in `den.hosts`:
+  `outputs` (Umbriel monitors, also the sky's render size), `location` (city-level, for the sky),
+  `isLaptop` (declared, unused).
 
 ## Verifying
 
@@ -97,9 +104,82 @@ nix build --no-link --print-out-paths .#nixosConfigurations.<host>.config.system
 Hosts: `sagittarius` (desktop), `installer` (ISO: `…installer.config.system.build.image`).
 Fix deprecation traces (renamed packages/options) when they show up.
 
+## Desktop: live files, palette, sky
+
+### Live vs. built
+`live ./file` (from `den.nix`) is the file's path in `/config` as a string, so hjem symlinks
+`~/.config/...` straight to the repo file instead of a store copy. Programs that hot-reload then
+pick up edits on save, no switch. Use it for hand-edited configs of hot-reloading programs.
+
+| Takes effect on save | Needs a rebuild + switch |
+|---|---|
+| `umbriel/{config,keybinds,rules}.toml` | anything in `.nix` |
+| `noctalia/{config,theme,plugins}.toml` | palette → Noctalia/Umbriel (generated files) |
+| `sky/plugins/sky/*.luau` | new env vars or data for the sky (`sky.nix`) |
+| `sky/sky.py`, `palette/palette.toml` for the sky: after `systemctl --user restart sky` | |
+
+A switch replaces generated files' symlinks, which Umbriel and Noctalia don't notice (they watch
+for edits). The `palette-reload` user service (in `<palette>`) has those files as restart
+triggers and runs `umbriel msg config-reload` and `noctalia msg config-reload`.
+
+### Umbriel (`aspects/umbriel`)
+- `config.toml` is every option at its default, generated from `umbriel config schema --json`
+  (skipped: options without a default, `<name>`/`[]` templates, `drm`, `include`, `environment`,
+  `events`, `global_shortcuts`, keybinds, empty `""`/`[]` values). Customize by editing values in it.
+- It includes `keybinds.toml` and `rules.toml` by their `/config` paths (live), and optionally
+  `~/.config/umbriel/colors.toml` (palette) and `outputs.toml` (host `outputs`), both generated.
+- Merge rule: includes first, **the including file wins**. So `config.toml` must not contain
+  `[colors…]`, or it overrides the palette. Defining `[keybinds]` replaces Umbriel's built-in set.
+- Validate before saving: `umbriel config validate -c <file>`. A config error at startup makes
+  Umbriel fall back to built-in defaults (losing keybinds); a reload keeps the previous config.
+
+### Noctalia (`aspects/noctalia`)
+- `config.toml` is every setting at its default, from `noctalia config export full` run with
+  empty `NOCTALIA_CONFIG_HOME`/`NOCTALIA_STATE_HOME` (Noctalia's `example.toml` is not the real
+  defaults). Skipped: hooks, plugins, plugin_settings, empty values. One deliberate non-default:
+  `shell.polkit_agent = true` (Noctalia is the session's polkit agent).
+- It includes `theme.toml` (`source = "custom"`, `custom_palette = "Sagittarius"`) and
+  `plugins.toml` (the sky plugin as a `path` source) from `/config`.
+- `~/.local/state/noctalia/settings.toml` (GUI changes) loads last and **wins over every file**.
+  If a config change seems ignored, look there; picking a palette or moving a widget in the GUI
+  writes an override. Back it up before editing it.
+- Validate: `noctalia config validate <file>`. Merged view: `noctalia config export full`.
+
+### Palette (`aspects/palette`)
+- `palette.toml` holds the rice's 13 colors in OKLCH: 10 UI (`sky surface raised line text_dim
+  text gold gold_dim alert teal`) + 3 terminal hues (`green blue magenta`). Don't add colors or
+  per-consumer shades; map roles onto these in `palette.py` (`noctalia()`, `umbriel()`, `terminal()`).
+- `python3 -B modules/aspects/palette/palette.py check modules/aspects/palette/palette.toml` must
+  print `all good` (sRGB gamut, WCAG 4.5:1 for text roles and all terminal slots, no duplicates).
+- Consumers: Noctalia palette JSON (with derived terminal colors), all 38 Umbriel color options,
+  the sky (reads `palette.toml` live).
+
+### Sky (`aspects/sky`)
+- `sky.py` runs as the `sky` user service: renders the real sky overhead at the host's `location`
+  (stereographic from the zenith, always night, ground invisible) and streams frames to the
+  `delorianec/sky` Noctalia plugin (`[[layer]]` on the background layer, `ui.pixelStream`) over
+  `$XDG_RUNTIME_DIR/sky/stream.sock` (SOCK_SEQPACKET + memfd). The plugin hides Noctalia's wallpaper.
+- Data is pinned in `sky.nix`: JPL DE421 ephemeris, HYG v4.1 stars (naked-eye set + mag 6.5–8.5
+  for the Milky Way), Stellarium constellation lines/names, NASA LRO Moon map. Only network use:
+  CelesTrak element sets (ISS, Tiangong, the ~150 "visual" satellites), cached 6 h, 30 min backoff.
+- Tunables are env vars at the top of `sky.py` (`SKY_UP`, `SKY_ZOOM`, `SKY_STRETCH`, `SKY_FPS`, …).
+- Test without touching the screen: `sky --once <png> [--at ISO-TIME]`. Imports must not write
+  `__pycache__` into the repo (`sys.dont_write_bytecode`, `python3 -B`).
+
+### Pitfalls seen here
+- `hjem-activate` "differ from the old manifest while clobber is disabled": something replaced a
+  file hjem manages. Find what wrote it before deleting anything (once it was nix-maid's leftover
+  `~/.config/user-tmpfiles.d`, re-linking files on every activation).
+- `/config` itself is owned by root: preservation's tmpfiles rule creates `/persistent/config` as
+  `root:root 0755` on every boot. Top-level entries need sudo until the rule sets the owner.
+- Secure Boot is configured (lanzaboote) but not enforced in firmware; hibernation is unavailable
+  (swap is zram only).
+
 ## Secrets
 
 sops-nix with age. Hosts decrypt with `/var/lib/sops-age-keys` (read from `/persistent` on
 preserved hosts); humans edit with their own key in `~/.config/sops/age/keys.txt`.
 Declare secrets with `nixos.sops.secrets.<name>` and use `config.sops.secrets.<name>.path`.
 User login passwords: `secretPassword = true` in `users.nix` → `passwords/<user>` in secrets.yaml.
+`mkpasswd` takes one unconfirmed line: an accidental Enter yields a valid hash of the **empty**
+password (greetd accepts it via `nullok`, sudo doesn't). Check a new hash before switching.
