@@ -31,8 +31,10 @@
       };
 
       # ~/.config/noctalia/config.toml → ./config.toml in /config (live: Noctalia hot-reloads).
-      # Not validated at build time anymore; check edits with `noctalia config validate`.
-      # Changes made in the GUI go to Noctalia's own settings.toml overlay, not here.
+      # config.toml holds every setting at its default (from `noctalia config export full`) and
+      # includes ./theme.toml (the palette) and ./plugins.toml (the sky) from /config directly.
+      # Check edits with `noctalia config validate <file>`. GUI changes go to
+      # ~/.local/state/noctalia/settings.toml, which wins over these files.
       xdg.config.files."noctalia/config.toml".source = live ./config.toml;
     };
   };

@@ -1,0 +1,18 @@
+# Noctalia's theme: defaults, except the palette, which is the rice's own (aspects/palette builds
+# ~/.config/noctalia/palettes/Sagittarius.json from palette.toml). Included by config.toml.
+
+[theme]
+builtin           = "Noctalia"               # Ayu | Catppuccin | Dracula | Eldritch | Gruvbox |
+community_palette = "Oxocarbon"
+mode              = "dark"                   # dark | light | auto
+pure_black_dark   = false                    # anchor dark surfaces to true black (OLED); applies to
+shell_mode        = "follow"
+source            = "custom"                 # builtin | wallpaper | community | custom
+sync_color_scheme = true
+terminal_colors   = "palette"
+wallpaper_scheme  = "m3-content"
+custom_palette    = "Sagittarius"
+
+[theme.templates]
+enable_builtin_templates   = true
+enable_community_templates = true

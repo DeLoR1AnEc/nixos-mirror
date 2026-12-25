@@ -11,8 +11,8 @@ raised    = "oklch(0.240 0.030 265)"  # cards, hover, clouds
 line      = "oklch(0.320 0.032 265)"  # borders, separators, constellation lines, grid
 text_dim  = "oklch(0.700 0.025 265)"  # secondary text, labels, the Milky Way
 text      = "oklch(0.915 0.012 265)"  # text, the Moon, bright satellites
-gold      = "oklch(0.810 0.115 80)"   # the one accent: focus, active, ISS and Tiangong
-gold_dim  = "oklch(0.620 0.090 75)"   # inactive accent, planets, Sagittarius
+gold      = "oklch(0.790 0.145 70)"   # the one accent: focus, active, ISS and Tiangong (OpenCode's amber)
+gold_dim  = "oklch(0.620 0.115 70)"   # inactive accent, planets, Sagittarius
 alert     = "oklch(0.700 0.150 32)"   # errors (Antares red); terminal red
 teal      = "oklch(0.740 0.075 195)"  # rare secondary state (nebula teal); terminal cyan
 

@@ -1,0 +1,12 @@
+# Noctalia plugins, included by config.toml.
+
+[plugins]
+auto_update = "all"           # all | official | none: background git updates on startup and every 6 h
+enabled     = ["delorianec/sky"]
+
+# The sky background (aspects/sky) straight from this repo: read-only for Noctalia, .luau edits hot-reload.
+[[plugins.source]]
+name     = "config"
+kind     = "path"
+location = "/config/modules/aspects/sky/plugins"
+enabled  = true
