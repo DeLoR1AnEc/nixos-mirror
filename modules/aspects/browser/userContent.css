@@ -1,0 +1,52 @@
+/* LibreWolf's own pages (new tab, about:*) in the rice (aspects/browser). Live: restart LibreWolf.
+ * Websites are left alone; they get dark mode where they support it.
+ */
+@import url("palette.css");
+
+@-moz-document url("about:blank"), url("about:home"), url("about:newtab"), url("about:privatebrowsing") {
+  :root,
+  body {
+    --newtab-background-color: var(--sag-sky) !important;
+    --newtab-background-color-secondary: var(--sag-surface) !important;
+    --newtab-text-primary-color: var(--sag-text) !important;
+    --newtab-element-hover-color: var(--sag-raised) !important;
+    --newtab-border-radius: 0 !important;
+    --border-radius-small: 0 !important;
+    --border-radius-medium: 0 !important;
+    --border-radius-large: 0 !important;
+    background-color: var(--sag-sky) !important;
+    color: var(--sag-text) !important;
+  }
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input,
+  .top-site-outer .tile {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border: 1px solid var(--sag-line) !important;
+    background-color: var(--sag-surface) !important;
+  }
+}
+
+/* Settings, add-ons, about:config, … */
+@-moz-document url-prefix("about:") {
+  :root {
+    --in-content-page-background: var(--sag-sky) !important;
+    --in-content-box-background: var(--sag-surface) !important;
+    --in-content-box-border-color: var(--sag-line) !important;
+    --in-content-text-color: var(--sag-text) !important;
+    --in-content-deemphasized-text: var(--sag-text-dim) !important;
+    --in-content-border-color: var(--sag-line) !important;
+    --in-content-primary-button-background: var(--sag-accent) !important;
+    --in-content-primary-button-text-color: var(--sag-sky) !important;
+    --in-content-focus-outline-color: var(--sag-accent) !important;
+    --background-color-canvas: var(--sag-sky) !important;
+    --background-color-box: var(--sag-surface) !important;
+    --border-color: var(--sag-line) !important;
+    --text-color: var(--sag-text) !important;
+    --color-accent-primary: var(--sag-accent) !important;
+    --border-radius-small: 0 !important;
+    --border-radius-medium: 0 !important;
+    --border-radius-large: 0 !important;
+    --button-border-radius: 0 !important;
+  }
+}
