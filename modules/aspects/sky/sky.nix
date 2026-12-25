@@ -55,6 +55,18 @@
               EOF
             '';
 
+            # Magnitude 6.5–8.5 (~53k stars): the Milky Way's dust and shape. Position and brightness only.
+            faint = pkgs.runCommand "sky-faint.csv" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              python3 - ${hyg} > $out <<'EOF'
+              import csv, sys
+              out = csv.writer(sys.stdout)
+              out.writerow(["ra", "dec", "mag"])
+              for r in csv.DictReader(open(sys.argv[1])):
+                  if r["id"] != "0" and 6.5 < float(r["mag"]) <= 8.5:
+                      out.writerow([r["ra"], r["dec"], r["mag"]])
+              EOF
+            '';
+
             python = pkgs.python3.withPackages (ps: [
               ps.skyfield
               ps.pycairo
@@ -72,6 +84,7 @@
               SKY_SIZE = size;
               SKY_EPHEMERIS = "${ephemeris}";
               SKY_STARS = "${stars}";
+              SKY_FAINT = "${faint}";
               SKY_CONSTELLATIONS = "${constellations}";
               SKY_CONSTELLATION_NAMES = "${constellationNames}";
               SKY_MOON_MAP = "${moonMap}";

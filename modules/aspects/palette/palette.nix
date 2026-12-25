@@ -12,11 +12,35 @@
         pkgs.runCommand name { nativeBuildInputs = [ pkgs.python3 ]; } ''
           python3 -B ${./palette.py} ${what} ${./palette.toml} > $out
         '';
+      noctalia = generate "noctalia" "noctalia-palette.json";
+      umbriel = generate "umbriel" "umbriel-colors.toml";
     in
     {
       xdg.config.files = {
-        "noctalia/palettes/Sagittarius.json".source = generate "noctalia" "noctalia-palette.json";
-        "umbriel/colors.toml".source = generate "umbriel" "umbriel-colors.toml";
+        "noctalia/palettes/Sagittarius.json".source = noctalia;
+        "umbriel/colors.toml".source = umbriel;
+      };
+
+      # A switch swaps those files' symlinks, which neither program notices (they watch for edits).
+      # hjem restarts this when the files change, and it asks both to reload.
+      systemd.services.palette-reload = {
+        description = "Reload Umbriel and Noctalia after a palette change";
+        partOf = [ "graphical-session.target" ];
+        after = [ "noctalia.service" ];
+        wantedBy = [ "graphical-session.target" ];
+        restartTriggers = [
+          noctalia
+          umbriel
+        ];
+        enableDefaultPath = false; # the session PATH, which has `umbriel` and `noctalia`
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${pkgs.writeShellScript "palette-reload" ''
+            umbriel msg config-reload || true
+            noctalia msg config-reload || true
+          ''}";
+        };
       };
     };
 }

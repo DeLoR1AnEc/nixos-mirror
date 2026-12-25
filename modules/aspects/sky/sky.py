@@ -139,23 +139,15 @@ def load_constellations(index):
     return segs, members, names
 
 
-def milky_way(n=40000, seed=7):
-    """Galactic-plane points (denser toward the core, in Sagittarius) → RA/Dec."""
-    rng = np.random.default_rng(seed)
-    l = np.where(rng.random(n) < 0.45, rng.normal(0, 35, n), rng.uniform(-180, 180, n))
-    b = rng.normal(0, 4 + 3 * np.cos(np.radians(l)) ** 2, n)
-    lr, br = np.radians(l), np.radians(b)
-    gal = np.stack([np.cos(br) * np.cos(lr), np.cos(br) * np.sin(lr), np.sin(br)])
-    to_eq = np.array([[-0.0548755604, +0.4941094279, -0.8676661490],
-                      [-0.8734370902, -0.4448296300, -0.1980763734],
-                      [-0.4838350155, +0.7469822445, +0.4559837762]])
-    x, y, z = to_eq @ gal
-    return Star(ra_hours=np.degrees(np.arctan2(y, x)) % 360 / 15, dec_degrees=np.degrees(np.arcsin(z)))
+def load_faint():
+    """Stars from magnitude 6.5 to 8.5 (binocular depth): the Milky Way's dust, and its shape."""
+    ra, dec, mag = np.loadtxt(env["SKY_FAINT"], delimiter=",", skiprows=1, unpack=True)
+    return Star(ra_hours=ra, dec_degrees=dec), mag
 
 
 STARS, HIP_INDEX, MAG, TINT, STAR_NAMES = load_stars()
 SEGMENTS, MEMBERS, CON_NAMES = load_constellations(HIP_INDEX)
-MILKY_WAY = milky_way()
+FAINT, FAINT_MAG = load_faint() if env.get("SKY_FAINT") else (None, None)
 
 
 def fetch(url):
@@ -448,24 +440,34 @@ def draw_grid(cr, t):
         cr.stroke()
 
 
-def draw_milky_way(cr, alt, az, strength):
-    """Point density on a coarse grid, blurred, painted as a soft glow."""
-    k = 8
-    gw, gh = W // k + 1, H // k + 1
+def draw_milky_way(cr, surf, alt, az, darkness):
+    """The real Milky Way: a glow from where faint stars crowd (their density above the sky-wide
+    background), and the faint stars themselves as dust. `darkness` 0–1 fades both."""
     x, y = project(alt, az)
     ok = on_screen(x, y)
-    grid = np.zeros((gh, gw))
-    np.add.at(grid, ((y[ok] / k).astype(int), (x[ok] / k).astype(int)), 1)
-    for _ in range(4):
+    x, y, mag = x[ok], y[ok], FAINT_MAG[ok]
+
+    k = 12  # glow: density on a coarse grid, smoothed, background subtracted
+    grid = np.zeros((H // k + 1, W // k + 1))
+    np.add.at(grid, ((y / k).astype(int), (x / k).astype(int)), 1)
+    for _ in range(9):
         grid = sum(np.roll(np.roll(grid, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-    if grid.max() <= 0:
-        return
-    a = np.clip(grid / np.percentile(grid[grid > 0], 98), 0, 1) * strength
-    img = np.zeros((gh, gw, 4), np.uint8)
-    for c in range(3):
-        img[..., 2 - c] = (MILKY[c] * a * 255).astype(np.uint8)
-    img[..., 3] = (a * 255).astype(np.uint8)
-    paint_scaled(cr, image_surface(img), k)
+    base, top = np.percentile(grid, 50), np.percentile(grid, 99.5)
+    if top > base:
+        a = np.clip((grid - base) / (top - base), 0, 1) ** 1.2 * 0.30 * darkness
+        img = np.zeros(grid.shape + (4,), np.uint8)
+        for c in range(3):
+            img[..., 2 - c] = (MILKY[c] * a * 255).astype(np.uint8)
+        img[..., 3] = (a * 255).astype(np.uint8)
+        paint_scaled(cr, image_surface(img), k)
+
+    surf.flush()  # dust: one pixel per star, brighter for brighter stars, added in one pass
+    light = np.zeros((H, W))
+    np.add.at(light, (y.astype(int), x.astype(int)), np.clip((8.7 - mag) / 2.2, 0.15, 1) * 0.42 * darkness)
+    px = np.ndarray((H, surf.get_stride() // 4, 4), np.uint8, surf.get_data())[:, :W, :3]
+    tint = np.array(MILKY[:3])[::-1] * 255  # BGR
+    px[:] = np.clip(px + np.minimum(light, 1)[..., None] * (tint - px), 0, 255).astype(np.uint8)
+    surf.mark_dirty()
 
 
 def render_base(now):
@@ -489,8 +491,8 @@ def render_base(now):
     px[:] = np.clip(px.astype(np.int16) + DITHER_NOISE, 0, 255).astype(np.uint8)
     surf.mark_dirty()
 
-    if lim > 4.8:
-        draw_milky_way(cr, *altaz(MILKY_WAY, t), min(1.0, (lim - 4.8) / 1.2) * 0.16)
+    if lim > 4.8 and FAINT is not None:
+        draw_milky_way(cr, surf, *altaz(FAINT, t), min(1.0, (lim - 4.8) / 1.2))
 
     alt, az = altaz(STARS, t)
     x, y = project(alt, az)
