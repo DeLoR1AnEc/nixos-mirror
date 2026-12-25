@@ -1,7 +1,7 @@
-# Noctalia v5.8.0: every setting at its default, from `noctalia config export full` on an
-# empty config. Notes after `#` come from Noctalia's example.toml.
+# Noctalia v5.8.0: every setting, started from its default (`noctalia config export full` on an
+# empty config) and customized in place. Notes after `#` come from Noctalia's example.toml.
 # Not here: [theme] (theme.toml, using the rice's palette) and the sky plugin (plugins.toml).
-# One deliberate non-default: shell.polkit_agent = true (Noctalia shows password prompts).
+# shell.polkit_agent = true: Noctalia shows password prompts.
 # GUI changes go to ~/.local/state/noctalia/settings.toml, which wins over these files.
 # Docs: https://docs.noctalia.dev/noctalia/configuration/
 
@@ -37,7 +37,7 @@ order = ["default"]
 auto_hide                = false
 auto_hide_delay_ms       = 0
 auto_hide_reserve_space  = false
-background_opacity       = 1.0
+background_opacity       = 0.0               # the bar itself is invisible; its three groups are the boxes
 border                   = "outline_variant"
 border_width             = 0.0
 capsule                  = false
@@ -46,39 +46,72 @@ capsule_fill             = "surface_container"
 capsule_opacity          = 1.0
 capsule_padding          = 6.0
 capsule_thickness        = 0.76
-center                   = ["clock"]
-compositor_blur          = true              # false stops compositor blur for this bar
-concave_edge_corners     = true
+center                   = ["group:middle"]
+compositor_blur          = false             # false stops compositor blur for this bar
+concave_edge_corners     = false
 contact_shadow           = false
 enabled                  = true
-end                      = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
+end                      = ["spring", "group:right", "edge"]
 font_scale               = 1.0               # text-only scale multiplier across widgets
 font_weight              = 500
 hover_highlight          = true
 layer                    = "top"             # top | overlay | auto; auto uses overlay for attached panels and their closing transition
-margin_edge              = 0
-margin_ends              = 100
+margin_edge              = 2
+margin_ends              = 6
 margin_opposite_edge     = 0
-padding                  = 14
+padding                  = 0
 panel_overlap            = 1
 position                 = "top"             # top | bottom | left | right
-radius                   = 12
-radius_bottom_left       = 12
-radius_bottom_right      = 12
-radius_top_left          = 12
-radius_top_right         = 12
+radius                   = 0
+radius_bottom_left       = 0
+radius_bottom_right      = 0
+radius_top_left          = 0
+radius_top_right         = 0
 reserve_space            = true
 scale                    = 1.0
-shadow                   = true
+shadow                   = false
 show_on_workspace_switch = true
 show_tooltip             = true
 smart_auto_hide          = false
-start                    = ["launcher", "wallpaper", "workspaces"]
-thickness                = 34
+start                    = ["edge", "group:left", "spring"]
+thickness                = 28
 widget_spacing           = 6
 
 [bar.default.dead_zone]
-click_through = false
+click_through = true                         # the gaps between the boxes are the desktop
+
+# Three boxes, each as wide as its content: workspaces, the clock, the status icons. The side ones sit
+# at the screen's sides, one clock-box width (72 px, measured) in from the edges (`edge` spacers).
+# In the right box the buttons touch the lines between them: no spacing, each button padded by an
+# invisible capsule instead, so its hover area reaches the line.
+[[bar.default.capsule_group]]
+border       = "outline_variant"
+border_width = 1.0
+fill         = "surface"
+id           = "left"
+members      = ["workspaces"]
+padding      = 8.0
+radius       = 0.0
+
+[[bar.default.capsule_group]]
+border       = "outline_variant"
+border_width = 1.0
+fill         = "surface"
+id           = "middle"
+members      = ["clock"]
+padding      = 8.0
+radius       = 0.0
+
+[[bar.default.capsule_group]]
+border       = "outline_variant"
+border_width = 1.0
+fill         = "surface"
+id           = "right"
+members      = ["tray", "separator", "notifications", "separator", "keyboard_layout", "separator",
+                "network", "separator", "bluetooth", "separator", "volume"]
+padding      = 4.0
+radius       = 0.0
+widget_spacing = 0
 
 [battery]
 warning_threshold = 10
@@ -109,7 +142,7 @@ enabled              = true
 use_event_reminders  = true                  # honor per-event reminders; off = always use the default lead below
 
 [control_center]
-show_avatar_border   = true                  # disable to hide the accent ring around the avatar
+show_avatar_border   = false                 # disable to hide the accent ring around the avatar
 show_session_button  = true
 show_shortcut_labels = true
 sidebar              = "compact"
@@ -124,16 +157,144 @@ show_events_location          = false
 show_week_numbers             = false        # ISO 8601 week numbers in the month grid
 
 [control_center.media]
-show_visualizer = true                       # PipeWire audio visualizer beside the playback controls
+show_visualizer = false                      # PipeWire audio visualizer beside the playback controls
 
+# The desktop (positions: logical px of a 1920×1080 output). Text widgets at their natural size, so
+# every one has Noctalia's 14 px body text (an explicit box would scale its content to fit). No
+# boxes. Margins 110 px from the sides and 100 px from the bottom, matching sky.py (MARGIN_X,
+# MARGIN_BOTTOM):
+#   middle        the time, large, in Saira Light ("Sagittarius Clock", noctalia.nix; tabular digits: the clock reserves the
+#                 widest digit's width, so only equal-width digits keep the colon centred), a
+#                 little below centre; the weather under it
+#   upper right   now playing, and an audio visualizer under it (both only while something plays)
+#   bottom left   PC stats: three graphs (180×104 each, measured) 12 px apart, ending 100 px
+#                 from the bottom like the sky's readout, bottom right
+# Each widget names its output and the size its positions are for: without them Noctalia fills them
+# in and saves the whole layout to settings.toml, which then wins over this file (HDMI-A-2 is
+# sagittarius' monitor). Edit mode (`noctalia msg desktop-widgets-edit`) saves there too.
 [desktop_widgets]
 enabled        = true
 schema_version = 2
+widget_order   = ["clock", "weather", "media", "visualizer", "cpu", "ram", "gpu"]
 
 [desktop_widgets.grid]
 cell_size      = 16
 major_interval = 4
 visible        = true
+
+[desktop_widgets.widget.clock]
+type       = "clock"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx         = 960.0
+cy         = 520.0
+box_width  = 760.0
+box_height = 230.0
+
+[desktop_widgets.widget.clock.settings]
+background  = false
+center_text = true
+color       = "on_surface"
+font_family = "Sagittarius Clock"
+format      = "{:%H:%M}"
+shadow      = true
+
+[desktop_widgets.widget.weather]
+type = "weather"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx   = 960.0
+cy   = 675.0
+
+[desktop_widgets.widget.weather.settings]
+background    = false
+color         = "on_surface_variant"
+shadow        = true
+show_forecast = false
+
+[desktop_widgets.widget.media]
+type = "media_player"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx   = 1610.0
+cy   = 250.0
+
+[desktop_widgets.widget.media.settings]
+album_art_background = false
+audio_visualizer     = false
+background           = false
+color                = "on_surface"
+hide_when_no_media   = true
+layout               = "horizontal"
+shadow               = true
+
+# Under the player, as wide as it (306 px, measured). No text in it, so an explicit box is fine.
+[desktop_widgets.widget.visualizer]
+type             = "audio_visualizer"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx               = 1610.0
+cy               = 360.0
+box_width        = 306.0
+box_height       = 64.0
+
+[desktop_widgets.widget.visualizer.settings]
+background     = false
+bands          = 32
+centered       = true
+color_1        = "primary"
+color_2        = "secondary"
+mirrored       = true
+show_when_idle = false
+
+[desktop_widgets.widget.cpu]
+type = "sysmon"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx   = 200.0
+cy   = 696.0
+
+[desktop_widgets.widget.cpu.settings]
+background         = false
+color              = "primary"
+display            = "graph"
+show_label         = true
+stat               = "cpu_usage"
+
+[desktop_widgets.widget.ram]
+type = "sysmon"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx   = 200.0
+cy   = 812.0
+
+[desktop_widgets.widget.ram.settings]
+background         = false
+color              = "secondary"
+display            = "graph"
+show_label         = true
+stat               = "ram_pct"
+
+[desktop_widgets.widget.gpu]
+type = "sysmon"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx   = 200.0
+cy   = 928.0
+
+[desktop_widgets.widget.gpu.settings]
+background         = false
+color              = "on_surface_variant"
+display            = "graph"
+show_label         = true
+stat               = "gpu_temp"
 
 [dock]
 active_monitor_only            = false
@@ -220,24 +381,28 @@ cancel            = ["Escape"]
 category_next     = ["Ctrl+Tab"]
 category_previous = ["Ctrl+Shift+ISO_Left_Tab"]
 copy              = ["Ctrl+c"]
-delete            = ["Delete"]
-down              = ["Down"]
-left              = ["Left"]
-right             = ["Right"]
+delete            = ["Delete", "Ctrl+d"]
+down              = ["Down", "Ctrl+j"]
+left              = ["Left", "Ctrl+h"]
+right             = ["Right", "Ctrl+l"]
 save              = ["Ctrl+s"]
 select_all        = ["Ctrl+a"]
 tab_next          = ["Tab"]
 tab_previous      = ["Shift+ISO_Left_Tab"]
-up                = ["Up"]
+up                = ["Up", "Ctrl+k"]
 validate          = ["Return", "KP_Enter", "space"]
 
+# Weather (and night light) from fixed coordinates: south-west Lublin, coarse on purpose. No IP or
+# address lookup.
 [location]
 auto_locate     = false                      # resolve coordinates from IP when true
 custom_schedule = false
+latitude        = 51.22
+longitude       = 22.52
 
 [lockscreen]
 allow_empty_password = false
-blur_intensity       = 0.5                   # lock screen background blur (0.0 = none, 1.0 = maximum)
+blur_intensity       = 0.0                   # lock screen background blur (0.0 = none, 1.0 = maximum)
 blurred_desktop      = false                 # use a desktop snapshot as the lock screen background (requires wlr-screencopy)
 dnd                  = false
 edge_smoothness      = 0.3                   # transition edge feathering (0.0 = sharp, 1.0 = soft)
@@ -247,17 +412,82 @@ grace_period_seconds = 0                     # passwordless unlock on any keypre
 lock_before_suspend  = true
 tint_color           = "surface"             # tint color: theme color role (e.g. "primary") or hex (e.g. "#a8b185")
 tint_intensity       = 0.3                   # strength of the tint over the lock screen background (0.0 = none, 1.0 = opaque)
-transition           = ["fade", "wipe", "disc", "stripes", "zoom", "honeycomb", "vortex", "pixel", "diamond", "golden", "melt", "crt"]
-transition_duration  = 1500.0                # lock/unlock animation length in milliseconds
+transition           = ["fade"]
+transition_duration  = 300.0                 # lock/unlock animation length in milliseconds
+wallpaper            = "/var/lib/sky/last.png" # the sky's latest frame (aspects/sky)
 
+# The lock screen: the live sky (the sky plugin's `lock` widget, its own stream from sky.py), the
+# clock where it is on the desktop, the login box. Bottom to top in widget_order. Like the desktop
+# widgets, each names its output and placement size, or Noctalia saves its own copy of the layout to
+# settings.toml, which then wins. Edit mode (Settings → Lock Screen) saves there too.
 [lockscreen_widgets]
-enabled        = false
+enabled        = true
 schema_version = 2
+widget_order   = ["sky", "clock", "lockscreen-login-box@HDMI-A-2"]
 
 [lockscreen_widgets.grid]
 cell_size      = 16
 major_interval = 4
 visible        = true
+
+[lockscreen_widgets.widget.sky]
+type             = "delorianec/sky:lock"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx               = 960.0
+cy               = 540.0
+box_width        = 1920.0
+box_height       = 1080.0
+
+[lockscreen_widgets.widget.sky.settings]
+background = false
+
+[lockscreen_widgets.widget.clock]
+type             = "clock"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx               = 960.0
+cy               = 520.0
+box_width        = 760.0
+box_height       = 230.0
+
+[lockscreen_widgets.widget.clock.settings]
+background  = false
+center_text = true
+color       = "on_surface"
+font_family = "Sagittarius Clock"
+format      = "{:%H:%M}"
+shadow      = true
+
+[lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2"]
+type             = "login_box"
+output           = "HDMI-A-2"
+placement_width  = 1920.0
+placement_height = 1080.0
+cx               = 960.0
+cy               = 898.0
+box_width        = 810.0
+box_height       = 196.0
+
+[lockscreen_widgets.widget."lockscreen-login-box@HDMI-A-2".settings]
+background_color     = "surface_container"
+background_opacity   = 0.88
+background_radius    = 0.0
+center_password_text = false
+input_opacity        = 1.0
+input_radius         = 0.0
+layout               = "regular"
+show_caps_lock       = true
+show_keyboard_layout = true
+show_login_button    = true
+show_media           = true
+show_media_controls  = true
+show_password_reveal = true
+show_session_buttons = true
+show_unlock_hint     = false
+show_weather         = true
 
 [nightlight]
 enabled           = false
@@ -313,7 +543,7 @@ dnd                = true                    # Do Not Disturb toggle
 keyboard_backlight = true
 keyboard_layout    = true                    # input keyboard layout changes
 lock_keys          = true                    # Caps/Num/Scroll Lock changes; disable to stop polling when no widget uses them
-media              = true
+media              = false                   # track changes: the player's own notification is enough
 media_volume       = true
 nightlight         = true                    # night light toggle
 power_profile      = true                    # power profile changes
@@ -327,16 +557,17 @@ wifi               = true                    # Wi-Fi toggle
 app_icon_source                          = "desktop" # desktop | window; dock, taskbar and window switcher
 button_borders                           = true
 card_borders                             = true
-circular_avatar                          = true # launcher and Control Center avatars; false follows shell corner roundness
+circular_avatar                          = false # launcher and Control Center avatars; false follows shell corner roundness
 clipboard_auto_paste                     = "auto" # off | auto | ctrl_v | ctrl_shift_v | shift_insert
 clipboard_confirm_clear_history          = true
 clipboard_enabled                        = true # false disables clipboard panel, history, and compositor clipboard hooks
 clipboard_history_max_entries            = 100 # unpinned history cap (10–10000); pinned entries are extra
 clipboard_keep_from_closed_apps          = true # keep the last copied item pasteable after the app you copied it from closes
-corner_radius_scale                      = 1.0 # 0 = square, 1 = default, 2 = extra rounded
+corner_radius_scale                      = 0.0 # square, like the bar and windows; 0 = square, 1 = default, 2 = extra rounded
 date_format                              = "%A, %x" # default shell UI date format
 disable_mipmaps                          = false
 external_ip_enabled                      = false
+font_family                              = "Iosevka Nerd Font" # the sky's label font
 input_borders                            = true
 launch_apps_as_systemd_services          = false
 niri_overview_close_on_launch_enabled    = false
@@ -346,7 +577,7 @@ password_style                           = "default" # default | random
 polkit_agent                             = true
 polkit_colorize_icons                    = false # tint identified application icons in authentication prompts
 popup_borders                            = true
-popup_shadows                            = true
+popup_shadows                            = false
 readline_shortcuts                       = false # readline-style shortcuts in every text field (Ctrl+A = line start)
 screen_time_colorize_icons               = false # tint application icons in Screen Time
 screen_time_enabled                      = false
@@ -363,9 +594,11 @@ umbriel_audio_provider_enabled           = false
 umbriel_overview_close_on_launch_enabled = false
 umbriel_overview_type_to_launch_enabled  = false
 
+# On for notifications and panels, but quick (there is only a global switch). 4×: the bar hides in
+# 50 ms, ahead of Umbriel's 80 ms window moves, so the two never overlap.
 [shell.animation]
 enabled = true
-speed   = 1.0                                # 0.5 = 2× slower, 2.0 = 2× faster
+speed   = 4.0                                # 0.5 = 2× slower, 2.0 = 2× faster
 
 [shell.greeter_sync]
 auto_sync = false
@@ -418,7 +651,7 @@ polkit_placement               = "floating"
 polkit_position                = "center"
 session_placement              = "attached"  # attached | floating
 session_position               = "auto"
-shadow                         = true        # cast the global [shell.shadow] from panel surfaces
+shadow                         = false       # cast the global [shell.shadow] from panel surfaces
 transparency_mode              = "solid"     # solid | soft | glass; controls floating-panel opacity and card translucency
 wallpaper_placement            = "attached"  # attached | floating
 wallpaper_position             = "auto"
@@ -523,11 +756,77 @@ order               = "random"               # random | alphabetical
 pause_on_fullscreen = false
 recursive           = false                  # include subdirectories when picking random wallpapers
 
+# [wallpaper.default] comes from ~/.config/noctalia/wallpaper.toml (aspects/ascii): the ASCII galaxy,
+# which (with the sky on the desktop) shows only behind the control center's user card.
+
 [weather]
 effects         = true                       # visual weather effects
 enabled         = true
 refresh_minutes = 30
 unit            = "metric"                   # celsius | fahrenheit
+
+[widget.spring]
+expand = true
+type   = "spacer"
+
+[widget.edge]
+length = 66                                  # + margin_ends + widget_spacing = the clock box's width
+type   = "spacer"
+
+[widget.notifications]
+capsule             = true
+capsule_opacity     = 0.0
+capsule_padding     = 8.0
+hide_when_no_unread = false                  # always there; reading them shouldn't make it vanish
+type                = "notifications"
+
+[widget.network]
+capsule         = true
+capsule_opacity = 0.0
+capsule_padding = 8.0
+type            = "network"
+
+[widget.bluetooth]
+capsule         = true
+capsule_opacity = 0.0
+capsule_padding = 8.0
+type            = "bluetooth"
+
+[widget.volume]
+capsule         = true
+capsule_opacity = 0.0
+capsule_padding = 8.0
+type            = "volume"
+
+# A thin line between the tray and the status icons (U+2502, in the line color).
+[widget.separator]
+color        = "outline_variant"
+interactive  = false
+show_tooltip = false
+text         = "│"
+type         = "text"
+
+# Blueman stays running, just out of the bar. Symbolic icons: monochrome glyphs in the text color,
+# no app backgrounds (Bitwarden's shield and Vesktop's bubble come from <icons>).
+[widget.tray]
+capsule         = true
+capsule_opacity = 0.0
+capsule_padding = 8.0
+hidden          = ["blueman"]
+icon_type       = "symbolic"
+type            = "tray"
+
+# α–ε (Umbriel's named workspaces) as plain text between thin lines; the active one in the accent.
+[widget.workspaces]
+change_color_on_hover = false
+empty_color           = "on_surface_variant"
+focused_color         = "primary"
+label_source          = "name"
+occupied_color        = "on_surface"
+separator             = "│"
+separator_color       = "outline_variant"
+style                 = "minimal"
+type                  = "workspaces"
 
 [widget.active_window]
 icon_size    = 16.0
@@ -535,6 +834,12 @@ max_length   = 260.0
 min_length   = 80.0
 title_scroll = "none"
 type         = "active_window"
+
+# Seconds in the bar; the date only on hover, so the bar stays bare.
+[widget.clock]
+format         = "{:%H:%M:%S}"
+tooltip_format = "{:%A, %d %B %Y}"
+type           = "clock"
 
 [widget.cpu]
 stat = "cpu_usage"
@@ -549,6 +854,9 @@ device = "input"
 type   = "volume"
 
 [widget.keyboard_layout]
+capsule                 = true
+capsule_opacity         = 0.0
+capsule_padding         = 8.0
 hide_when_single_layout = false
 type                    = "keyboard_layout"
 

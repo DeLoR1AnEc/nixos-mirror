@@ -8,6 +8,9 @@
 
     <wayland>
     <palette>
+    <icons>
+    <ascii>
+    <music>
     <umbriel>
     <noctalia>
     <noctalia/greeter>

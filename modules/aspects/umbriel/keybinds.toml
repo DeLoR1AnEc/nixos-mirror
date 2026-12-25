@@ -2,23 +2,46 @@
 # so every bind that should exist is listed here.
 # Syntax: https://docs.noctalia.dev/umbriel/keybinds/
 # Actions: https://docs.noctalia.dev/umbriel/actions/
+#
+# Made for a 60% keyboard: letters, numbers and punctuation only (no arrows, F-keys, Print,
+# Home/End/Delete, keypad). Every compositor and shell action is on Mod. Vim keys throughout:
+#   Mod+H/L          focus column left/right        Mod+Shift+H/L    move column left/right
+#   Mod+J/K          next/previous workspace        Mod+Shift+J/K    move window to it
+#   Mod+Ctrl+H/J/K/L resize                         Mod+Alt+H/J/K/L  tabs / windows in a column
 
 [keybinds]
 
-# Remove an inherited binding (from defaults or an included file) without intercepting the key:
-# "Mod+Space" = "unbind"
-
-# Applications and session
-# "Print" = "screenshot-output"
-# "Mod+Print" = "screenshot-region"
-# "Shift+Print" = "screenshot-all"
-# "Ctrl+Print" = "screenshot-window"
-# "Alt+Print" = "screenshot-output DP-1"
-
-"Mod+Return" = { action = "spawn foot", repeat = false }
-"Mod" = "spawn noctalia msg panel-toggle launcher"
+# Applications
+"Mod+T" = { action = "spawn foot", repeat = false }
 "Mod+Q" = { action = "window-close", repeat = false }
-"Mod+Escape" = "session-quit"
+"Mod+Shift+Q" = { action = "window-kill", repeat = false }
+
+# Shell (Noctalia)
+"Mod" = "spawn noctalia msg panel-toggle launcher"
+"Mod+Y" = { action = "spawn noctalia msg panel-toggle clipboard", repeat = false }
+"Mod+N" = { action = "spawn noctalia msg panel-toggle control-center", repeat = false }
+"Mod+I" = { action = "spawn noctalia msg settings-toggle", repeat = false }
+# The bar, on and off without animation (bar-toggle slides, and windows run into it). Noctalia keeps
+# the state in ~/.local/state/noctalia/settings.toml, so it survives a restart.
+"Mod+A" = { action = "spawn window-opacity", repeat = false }  # focused app: 100 → 90 → 75 → 50%
+# Music in the background (MPD, aspects/music): play/pause (the first time: the library, shuffled),
+# skip.
+"Mod+X" = { action = "spawn music", repeat = false }
+"Mod+Alt+X" = { action = "spawn music", repeat = false }  # play/pause too, like Mod+X
+"Mod+Shift+X" = { action = "spawn music next", repeat = false }
+"Mod+Ctrl+X" = { action = "spawn music prev", repeat = false }
+"Mod+B" = { action = 'spawn if [ "$(noctalia msg config-get bar.default.enabled)" = true ]; then noctalia msg config-set bar.default.enabled false; else noctalia msg config-set bar.default.enabled true; fi', repeat = false }
+"Mod+ISO_Level3_Shift" = { action = "keyboard-layout-next", repeat = false }  # Mod+Right Alt: pl ↔ ru
+"Mod+Escape" = { action = "spawn noctalia msg panel-toggle session", repeat = false }
+"Mod+Ctrl+Escape" = { action = "spawn noctalia msg session lock", repeat = false }
+
+# Screenshots (saved to [screenshot] path and copied)
+"Mod+S" = { action = "screenshot-region", repeat = false }
+"Mod+Shift+S" = { action = "screenshot-output", repeat = false }
+"Mod+Ctrl+S" = { action = "screenshot-window", repeat = false }
+
+# Compositor
+"Mod+Slash" = { action = "cheatsheet-toggle", repeat = false }
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 
 # Media, volume and brightness keys from any input device, routed through the
@@ -33,91 +56,66 @@
 "XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
 "XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
 
-# Focus and movement
-"Mod+Left" = "window-focus-left"
-"Mod+Down" = "window-focus-down"
-"Mod+Up" = "window-focus-up"
-"Mod+Right" = "window-focus-right"
+# Focus and movement: H/L between columns, J/K between workspaces
 "Mod+H" = "window-focus-left"
-"Mod+J" = "window-focus-down"
-"Mod+K" = "window-focus-up"
 "Mod+L" = "window-focus-right"
-"Mod+F1" = "window-focus-next"
-"Mod+Shift+Left" = "column-move-left"
-"Mod+Shift+Down" = "window-move-down"
-"Mod+Shift+Up" = "window-move-up"
-"Mod+Shift+Right" = "column-move-right"
+"Mod+J" = "workspace-next"
+"Mod+K" = "workspace-previous"
+"Mod+Shift+H" = "column-move-left"
+"Mod+Shift+L" = "column-move-right"
+"Mod+Shift+J" = "window-move-to-workspace-next"
+"Mod+Shift+K" = "window-move-to-workspace-previous"
+"Mod+Tab" = "window-switcher-hold"
+"Mod+Shift+Tab" = "window-switcher-hold reverse"
+"Mod+Grave" = { action = "workspace-focus-last", repeat = false }
+"Mod+WheelUp" = "window-focus-left"
+"Mod+WheelDown" = "window-focus-right"
 
-# Window state and layout
-"Mod+T" = { action = "window-toggle-floating", repeat = false }
-"Mod+Shift+T" = { action = "window-focus-switch-floating", repeat = false }
+# Windows sharing a column: Comma/Period stack the window into the column beside it, or split
+# it back out. Alt+J/K step through a stacked column, Alt+H/L through a tabbed one.
+"Mod+Comma" = "window-consume-or-expel-left"
+"Mod+Period" = "window-consume-or-expel-right"
+"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+Alt+J" = "window-focus-down"
+"Mod+Alt+K" = "window-focus-up"
+"Mod+Alt+H" = "column-focus-tab-previous"
+"Mod+Alt+L" = "column-focus-tab-next"
+
+# Size: Ctrl+H/L column width, Ctrl+J/K window height; R cycles 1/3, 1/2, 2/3, full
+"Mod+Ctrl+H" = "window-modify-primary-extent -0.05"
+"Mod+Ctrl+L" = "window-modify-primary-extent +0.05"
+"Mod+Ctrl+J" = "window-modify-secondary-extent -0.05"
+"Mod+Ctrl+K" = "window-modify-secondary-extent +0.05"
+"Mod+R" = "window-cycle-primary-extent"
+"Mod+Shift+R" = "window-cycle-primary-extent-back"
+
+# Window state
+"Mod+V" = { action = "window-toggle-floating", repeat = false }
+"Mod+Shift+V" = { action = "window-focus-switch-floating", repeat = false }
 "Mod+P" = { action = "window-toggle-pinned", repeat = false }
 "Mod+M" = { action = "window-toggle-maximize-to-edges", repeat = false }
 "Mod+F" = { action = "window-toggle-fullscreen", repeat = false }
 "Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
 "Mod+Alt+F" = { action = "window-toggle-windowed-fullscreen", repeat = false }
-"Mod+R" = "window-cycle-primary-extent"
-"Mod+Shift+R" = "window-cycle-primary-extent-back"
-"Mod+Minus" = "window-modify-primary-extent -0.02"
-"Mod+Equal" = "window-modify-primary-extent +0.02"
-"Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.02"
-"Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.02"
-"Mod+Comma" = "window-consume-left"
-"Mod+Period" = "window-consume-right"
-"Mod+Ctrl+Comma" = "window-consume-from-left"
-"Mod+Ctrl+Period" = "window-consume-from-right"
-# Needs layout.mode = "dwindle".
-# "Mod+Alt+T" = "layout-toggle-split"
-"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
-"Mod+Alt+Right" = "column-focus-tab-next"
-"Mod+Alt+Left" = "column-focus-tab-previous"
-"Mod+WheelUp" = "window-focus-left"
-"Mod+WheelDown" = "window-focus-right"
+"Mod+O" = { action = "overview-toggle", repeat = false }
 # Magnify the output under the pointer, following it.
 "Mod+Ctrl+WheelUp" = "zoom-in"
 "Mod+Ctrl+WheelDown" = "zoom-out"
-"Mod+O" = { action = "overview-toggle", repeat = false }
-"Alt+Tab" = "window-switcher-hold"
-"Alt+Shift+Tab" = "window-switcher-hold reverse"
-# Optional live window overview, independent of the workspace overview.
-# "Mod+Shift+O" = { action = "overview-toggle spread", repeat = false }
 
-# Workspaces
-# Default binds use positional `--index` slots on the current output (for dynamic workspaces).
-# For global named workspaces (e.g. `workspaces = ["1", "2"]` or `[[workspace]]`), drop `--index`:
-#   "Mod+1" = "workspace-switch 1"            # jump to named workspace "1" on whichever output holds it
-#   "Mod+1" = "workspace-switch 1 --create"   # or create "1" on demand if not declared
-#   "Mod+Ctrl+1" = "workspace-switch 1 --pull" # move "1" onto this output, wherever it is
-# Move the whole workspace, retaining its name, layout, and windows.
-# "Mod+Ctrl+Page_Down" = "workspace-move-to-output-next"
-# "Mod+Ctrl+Page_Up" = "workspace-move-to-output-previous"
-# "Mod+Ctrl+W" = "workspace-move-to-output current WEB"
-# Return a moved workspace (or all moved workspaces) to its home output.
-# "Mod+Ctrl+H" = "workspace-return-home"
-# "Mod+Ctrl+Shift+H" = "workspace-return-home --all"
-# Swap the active workspace's windows with position 3, keeping their layout. Names stay in place.
-# "Mod+Ctrl+3" = "workspace-swap --index 3"
-"Mod+1" = "workspace-switch --index 1"
-"Mod+2" = "workspace-switch --index 2"
-"Mod+3" = "workspace-switch --index 3"
-"Mod+4" = "workspace-switch --index 4"
-"Mod+5" = "workspace-switch --index 5"
-"Mod+6" = "workspace-switch --index 6"
-"Mod+7" = "workspace-switch --index 7"
-"Mod+8" = "workspace-switch --index 8"
-"Mod+9" = "workspace-switch --index 9"
-"Mod+Shift+1" = "window-move-to-workspace --index 1"
-"Mod+Shift+2" = "window-move-to-workspace --index 2"
-"Mod+Shift+3" = "window-move-to-workspace --index 3"
-"Mod+Shift+4" = "window-move-to-workspace --index 4"
-"Mod+Shift+5" = "window-move-to-workspace --index 5"
-"Mod+Shift+6" = "window-move-to-workspace --index 6"
-"Mod+Shift+7" = "window-move-to-workspace --index 7"
-"Mod+Shift+8" = "window-move-to-workspace --index 8"
-"Mod+Shift+9" = "window-move-to-workspace --index 9"
+# Workspaces α–ε by name (declared in config.toml)
+"Mod+1" = "workspace-switch α"
+"Mod+2" = "workspace-switch β"
+"Mod+3" = "workspace-switch γ"
+"Mod+4" = "workspace-switch δ"
+"Mod+5" = "workspace-switch ε"
+"Mod+Shift+1" = "window-move-to-workspace α"
+"Mod+Shift+2" = "window-move-to-workspace β"
+"Mod+Shift+3" = "window-move-to-workspace γ"
+"Mod+Shift+4" = "window-move-to-workspace δ"
+"Mod+Shift+5" = "window-move-to-workspace ε"
+
 # Scratchpad
-"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
 "Mod+Space" = "scratchpad-toggle"
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
 "Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad", repeat = false }
-"Mod+Tab" = "scratchpad-focus-next"
-
+"Mod+Alt+Space" = "scratchpad-focus-next"

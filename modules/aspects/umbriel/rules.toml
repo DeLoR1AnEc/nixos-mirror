@@ -155,8 +155,9 @@ default_pinned = true
 # [[window_rule]]
 # match.app_id = "^org[.]gnome[.]TextEditor$"
 # border_width = 0
+# Desktop widgets aren't blurred: their boxes match the sky's readout box, which can't blur.
 [[layer_rule]]
-match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
 blur = true
 blur_ignore_alpha = 0.4
 blur_popups = true
