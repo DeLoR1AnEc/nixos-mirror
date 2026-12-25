@@ -44,7 +44,7 @@ def parse(text):
 
 
 def load(path):
-    """{name: (L, C, h, alpha)} for the ten colors."""
+    """{name: (L, C, h, alpha)} for the palette's colors."""
     with open(path, "rb") as f:
         return {k: parse(v) for k, v in tomllib.load(f).items()}
 
@@ -55,8 +55,29 @@ def hexcode(color, alpha=False):
     return out + (f"{round(a * 255):02x}" if alpha else "")
 
 
+def brighter(color, step=0.08):
+    """One lightness step up; chroma eased off only as far as needed to stay in sRGB."""
+    L, C, h, a = color
+    L = min(L + step, 0.97)
+    while C > 0 and not _to_srgb(L, C, h)[1]:
+        C -= 0.002
+    return (L, max(C, 0.0), h, a)
+
+
+def terminal(p):
+    """The 16 ANSI colors and the terminal basics, all from the palette."""
+    normal = {"black": p["line"], "red": p["alert"], "green": p["green"], "yellow": p["gold"],
+              "blue": p["blue"], "magenta": p["magenta"], "cyan": p["teal"], "white": p["text_dim"]}
+    bright = {k: brighter(v) for k, v in normal.items()}
+    bright["black"] = brighter(p["line"], 0.28)  # comments, muted text: 4.5:1+, still below text_dim
+    bright["white"] = p["text"]
+    basics = {"background": p["sky"], "foreground": p["text"], "cursor": p["gold"], "cursor_text": p["sky"],
+              "selection_bg": p["line"], "selection_fg": p["text"]}
+    return basics, normal, bright
+
+
 def noctalia(p):
-    """Noctalia's palette roles, all from the ten colors; it derives terminal colors itself."""
+    """Noctalia's palette roles and terminal colors, all from the palette."""
     roles = {
         "surface": "surface", "surface_container": "raised", "hover": "raised", "outline_variant": "line",
         "on_surface": "text", "on_surface_variant": "text_dim", "on_hover": "text",
@@ -64,16 +85,20 @@ def noctalia(p):
         "tertiary": "gold_dim", "on_tertiary": "sky", "error": "alert", "on_error": "sky",
     }
     dark = {role: hexcode(p[name]) for role, name in roles.items()}
+    basics, normal, bright = terminal(p)
+    dark["terminal"] = {k: hexcode(v) for k, v in basics.items()}
+    dark["terminal"]["normal"] = {k: hexcode(v) for k, v in normal.items()}
+    dark["terminal"]["bright"] = {k: hexcode(v) for k, v in bright.items()}
     return json.dumps({"version": 2, "base": "Sagittarius", "dark": dark}, indent=2)
 
 
 def umbriel(p):
-    """Umbriel's [colors], all from the ten colors."""
+    """Umbriel's [colors], all from the palette."""
     a = lambda name, alpha: p[name][:3] + (alpha,)
     sections = {
         "colors": {
             "background": p["surface"], "text_primary": p["text"], "text_muted": p["text_dim"],
-            "accent_primary": p["gold"], "accent_secondary": p["teal"], "warning": p["gold_dim"],
+            "accent_primary": p["gold"], "accent_secondary": p["teal"], "warning": p["gold"],
             "error": p["alert"], "insert_hint": a("gold", 0.5), "backdrop": p["sky"],
             "shadow": (0.0, 0.0, 0.0, 0.5),
         },
@@ -87,16 +112,56 @@ def umbriel(p):
     return "\n".join(lines) + "\n"
 
 
+def luminance(color):
+    lin = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b, _ = oklch(*color)
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def contrast(a, b):
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
 def check(p):
+    """Every color: hex, in sRGB, and WCAG contrast; fails where text would be hard to read."""
+    problems = []
+
+    def row(name, color, against, need):
+        _, ok = _to_srgb(*color[:3])
+        ratio = contrast(color, against) if against else None
+        bad = (not ok) or (need and ratio < need)
+        if bad:
+            problems.append(name)
+        shown = f"{ratio:5.1f}:1" if ratio else "       "
+        print(f"  {name:22s} {hexcode(color)}  {shown}  {'ok' if not bad else '!! ' + ('outside sRGB' if not ok else f'below {need}:1')}")
+
+    print("palette (contrast vs sky; text needs 4.5:1)")
+    text_like = {"text", "text_dim", "gold", "gold_dim", "alert", "teal", "green", "blue", "magenta"}
     for k, v in p.items():
-        _, ok = _to_srgb(*v[:3])
-        print(f"{k:9s} {hexcode(v)}{'' if ok else '  ! outside sRGB, clipped'}")
+        row(k, v, p["sky"], 4.5 if k in text_like else None)
+    print("UI text on its surfaces")
+    for fg in ("text", "text_dim"):
+        for bg in ("surface", "raised"):
+            row(f"{fg} on {bg}", p[fg], p[bg], 4.5)
+    row("sky on gold (buttons)", p["sky"], p["gold"], 4.5)
+    basics, normal, bright = terminal(p)
+    print("terminal (vs its background)")
+    for group, colors in (("normal", normal), ("bright", bright)):
+        for k, v in colors.items():
+            row(f"{group}.{k}", v, basics["background"], None if k == "black" and group == "normal" else 4.5)
+    row("text on selection", basics["selection_fg"], basics["selection_bg"], 4.5)
+    hexes = [hexcode(v) for v in list(normal.values()) + list(bright.values())]
+    if len(set(hexes)) != len(hexes):
+        problems.append("duplicate terminal colors")
+    print("all good" if not problems else f"problems: {', '.join(problems)}")
+    return not problems
 
 
 if __name__ == "__main__":
     what, path = sys.argv[1], sys.argv[2]
     palette = load(path)
     if what == "check":
-        check(palette)
+        sys.exit(0 if check(palette) else 1)
     else:
         print({"noctalia": noctalia, "umbriel": umbriel}[what](palette), end="")

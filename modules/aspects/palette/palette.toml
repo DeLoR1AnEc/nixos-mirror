@@ -1,7 +1,9 @@
-# The rice's palette: ten colors, nothing else. OKLCH, like CSS: oklch(L C h)
+# The rice's palette: thirteen colors, nothing else. OKLCH, like CSS: oklch(L C h)
 # (L lightness 0–1, C chroma, h hue°). One night-blue hue for everything but the accents.
 # Proportions: ~70% sky, ~25% surfaces/lines/text, ≤5% gold.
-# palette.py maps these onto Noctalia's and Umbriel's color roles; the sky reads them live.
+# palette.py maps these onto Noctalia's and Umbriel's color roles (and derives the terminal's
+# 16 colors from them); the sky reads them live. `palette.py check palette.toml` verifies
+# gamut and contrast.
 
 sky       = "oklch(0.155 0.022 265)"  # background: the night sky
 surface   = "oklch(0.195 0.026 265)"  # panels, bar
@@ -11,5 +13,11 @@ text_dim  = "oklch(0.700 0.025 265)"  # secondary text, labels, the Milky Way
 text      = "oklch(0.915 0.012 265)"  # text, the Moon, bright satellites
 gold      = "oklch(0.810 0.115 80)"   # the one accent: focus, active, ISS and Tiangong
 gold_dim  = "oklch(0.620 0.090 75)"   # inactive accent, planets, Sagittarius
-alert     = "oklch(0.700 0.150 32)"   # errors (Antares red)
-teal      = "oklch(0.740 0.075 195)"  # rare secondary state (nebula teal)
+alert     = "oklch(0.700 0.150 32)"   # errors (Antares red); terminal red
+teal      = "oklch(0.740 0.075 195)"  # rare secondary state (nebula teal); terminal cyan
+
+# The rest of the terminal's hues (and success = green). Same lightness as teal, so none shouts.
+# Terminal yellow is gold.
+green     = "oklch(0.740 0.100 145)"
+blue      = "oklch(0.740 0.100 255)"
+magenta   = "oklch(0.740 0.100 320)"

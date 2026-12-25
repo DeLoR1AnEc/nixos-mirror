@@ -274,19 +274,57 @@ def glow(cr, x, y, radius, color, alpha):
     cr.fill()
 
 
-def label(cr, x, y, text, color, alpha, size=11.5, spacing=0.8, align="left"):
-    """Small uppercase type with tracking."""
+TEXT_ALPHA = 0.7  # every label: one color (text_dim), one opacity
+
+
+def _type(cr, size):
     cr.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
     cr.set_font_size(size * S)
+
+
+def text_width(cr, text, size=11.5, spacing=0.8):
+    _type(cr, size)
     text = text.upper()
-    widths = [cr.text_extents(ch).x_advance for ch in text]
-    total = sum(widths) + spacing * S * (len(text) - 1)
+    return sum(cr.text_extents(ch).x_advance for ch in text) + spacing * S * (len(text) - 1)
+
+
+def label(cr, x, y, text, alpha=TEXT_ALPHA, size=11.5, spacing=0.8, align="left"):
+    """Small uppercase type with tracking; returns its width."""
+    total = text_width(cr, text, size, spacing)
     x -= total if align == "right" else total / 2 if align == "center" else 0
-    cr.set_source_rgba(*color[:3], alpha)
-    for ch, w in zip(text, widths):
+    cr.set_source_rgba(*LABEL[:3], alpha)
+    for ch in text.upper():
         cr.move_to(x, y)
         cr.show_text(ch)
-        x += w + spacing * S
+        x += cr.text_extents(ch).x_advance + spacing * S
+    return total
+
+
+def callout(cr, x, y, r, text, placed):
+    """Diagram-style label: a leader from just outside the body to an elbow, then the underline
+    the name sits on. It points outward from the screen's centre (so labels on the lower half go
+    down), else the first other diagonal that doesn't hit a label in `placed` (boxes, appended
+    to) or the screen edge."""
+    gap, rise, height = r + 3 * S, 12 * S, 14 * S
+    width = text_width(cr, text) + 6 * S
+    out = (1 if x >= CX else -1, 1 if y >= CY else -1)
+    for dx, dy in [out] + [d for d in ((1, -1), (1, 1), (-1, -1), (-1, 1)) if d != out]:
+        x0, y0 = x + dx * gap * 0.7071, y + dy * gap * 0.7071
+        ex, ey = x0 + dx * rise, y0 + dy * rise
+        x1, x2 = (ex, ex + width) if dx > 0 else (ex - width, ex)
+        box = (x1, ey - height, x2, ey + 2 * S)
+        clear = all(box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3] for b in placed)
+        if clear and box[0] > 4 * S and box[2] < W - 4 * S and box[1] > 4 * S and box[3] < H - 4 * S:
+            break
+    placed.append(box)
+    label(cr, x1 + 3 * S, ey - 3 * S, text)
+    cr.move_to(x0, y0)
+    cr.line_to(ex, ey)
+    cr.line_to(x2 if dx > 0 else x1, ey)
+    cr.set_line_width(0.7 * S)
+    cr.set_line_cap(cairo.LINE_CAP_BUTT)
+    cr.set_source_rgba(*LABEL[:3], 0.45)
+    cr.stroke()
 
 
 def star_radius(mag):
@@ -481,10 +519,11 @@ def render_base(now):
         for con, idx in MEMBERS.items():
             idx = [i for i in idx if on_screen(x[i], y[i])]
             if len(idx) >= 3:
-                label(cr, float(np.mean(x[idx])), float(np.mean(y[idx])), CON_NAMES.get(con, con), LABEL, 0.16,
+                label(cr, float(np.mean(x[idx])), float(np.mean(y[idx])), CON_NAMES.get(con, con), 0.16,
                       size=11, spacing=2.5, align="center")
 
     vis = np.where((MAG < lim + 0.6) & on_screen(x, y, 10))[0]
+    placed = []  # label boxes, so callouts can dodge each other
     twinkle = []
     for i in vis:
         fade = min(1.0, (lim + 0.6 - MAG[i]) / 1.2)
@@ -497,7 +536,7 @@ def render_base(now):
         if MAG[i] < 3.0:
             twinkle.append((float(x[i]), float(y[i]), r))
         if NAMES and STAR_NAMES[i] and MAG[i] < 1.6:
-            label(cr, x[i] + r + 7 * S, y[i] + 4 * S, STAR_NAMES[i], TINT[i], 0.45 * fade)
+            callout(cr, float(x[i]), float(y[i]), r, STAR_NAMES[i], placed)
 
     for name, (key, pmag) in PLANETS.items():
         palt, paz = altaz(eph[key], t)
@@ -509,12 +548,12 @@ def render_base(now):
             cr.set_source_rgba(*GOLD_DIM)
             cr.fill()
             if NAMES:
-                label(cr, px_ + r + 7 * S, py_ + 4 * S, name, GOLD_DIM, 0.7)
+                callout(cr, px_, py_, r, name, placed)
 
     if on_screen(*project(moon_alt, moon_az), 40 * S):
         draw_moon(cr, t, moon_alt, moon_az, sun_alt, sun_az, illum, 26 * S)
 
-    return {"surface": surf, "twinkle": twinkle, "bg": zen, "sun_alt": float(sun_alt)}
+    return {"surface": surf, "twinkle": twinkle, "bg": zen, "sun_alt": float(sun_alt), "labels": placed}
 
 
 def render_frame(base, now, frame, frame_no):
@@ -555,7 +594,7 @@ def render_frame(base, now, frame, frame_no):
             cr.set_source_rgba(*color[:3], 1 if (named or visible) else 0.7)
             cr.fill()
             if named and NAMES:
-                label(cr, x0 + 9 * S, y0 - 7 * S, sats["names"][i], color, 0.85)
+                callout(cr, x0, y0, 2.6 * S, sats["names"][i], list(base["labels"]))
 
     frame.flush()
     return shown
