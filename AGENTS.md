@@ -114,7 +114,7 @@ pick up edits on save, no switch. Use it for hand-edited configs of hot-reloadin
 | Takes effect on save | Needs a rebuild + switch |
 |---|---|
 | `umbriel/{config,keybinds,rules}.toml` | anything in `.nix` |
-| `noctalia/{config,theme,plugins}.toml` | palette → Noctalia/Umbriel (generated files) |
+| `noctalia/{config,theme,plugins}.toml` | palette → Noctalia/Umbriel/greeter (generated files), `noctalia/greeter.toml` |
 | `sky/plugins/sky/*.luau` | new env vars or data for the sky (`sky.nix`) |
 | `sky/sky.py`, `palette/palette.toml` for the sky: after `systemctl --user restart sky` | |
 
@@ -144,6 +144,13 @@ triggers and runs `umbriel msg config-reload` and `noctalia msg config-reload`.
   If a config change seems ignored, look there; picking a palette or moving a widget in the GUI
   writes an override. Back it up before editing it.
 - Validate: `noctalia config validate <file>`. Merged view: `noctalia config export full`.
+- Greeter (`greeter.toml`, `<noctalia/greeter>`): every option with a default, taken from the
+  greeter's source (it has no export command; its `examples/greeter.toml` is a demo, not defaults).
+  Exceptions: `[session].default = "umbriel"` and `scheme = "Synced"`. `greeter.nix` appends the
+  palette as `[appearance.palette]`; it needs all 16 keys (`surface_variant`, `outline`, `shadow` are
+  the old role names) or the greeter silently uses its built-in palette. Deployed to
+  `/var/lib/noctalia-greeter/greeter.toml` on activation, so changes need a switch; it wins over the
+  greeter's `sync.toml`.
 
 ### Palette (`aspects/palette`)
 - `palette.toml` holds the rice's 13 colors in OKLCH: 10 UI (`sky surface raised line text_dim
@@ -152,7 +159,7 @@ triggers and runs `umbriel msg config-reload` and `noctalia msg config-reload`.
 - `python3 -B modules/aspects/palette/palette.py check modules/aspects/palette/palette.toml` must
   print `all good` (sRGB gamut, WCAG 4.5:1 for text roles and all terminal slots, no duplicates).
 - Consumers: Noctalia palette JSON (with derived terminal colors), all 38 Umbriel color options,
-  the sky (reads `palette.toml` live).
+  the greeter's `[appearance.palette]`, the sky (reads `palette.toml` live).
 
 ### Sky (`aspects/sky`)
 - `sky.py` runs as the `sky` user service: renders the real sky overhead at the host's `location`

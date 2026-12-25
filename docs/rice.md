@@ -4,7 +4,7 @@
 - Theme: cosmos, since hosts are named after stars (sagittarius = direction of the galactic center).
 - Style: **Star Chart**, a middle ground between minimal and decorated. Thin lines, coordinate grid,
   diagram-style labels, one accent. Inherits the blueprint / technical-drawing feel.
-- The theme lives in the frame (Umbriel + Noctalia). Apps only get dark mode, nothing more.
+- The theme lives in the frame (Umbriel, Noctalia and its login screen). Apps only get dark mode, nothing more.
 - Same accent on every host (gold).
 
 ## Palette

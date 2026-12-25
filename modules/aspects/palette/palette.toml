@@ -1,8 +1,8 @@
 # The rice's palette: thirteen colors, nothing else. OKLCH, like CSS: oklch(L C h)
 # (L lightness 0–1, C chroma, h hue°). One night-blue hue for everything but the accents.
 # Proportions: ~70% sky, ~25% surfaces/lines/text, ≤5% gold.
-# palette.py maps these onto Noctalia's and Umbriel's color roles (and derives the terminal's
-# 16 colors from them); the sky reads them live. `palette.py check palette.toml` verifies
+# palette.py maps these onto Noctalia's, Umbriel's and the greeter's color roles (and derives the
+# terminal's 16 colors from them); the sky reads them live. `palette.py check palette.toml` verifies
 # gamut and contrast.
 
 sky       = "oklch(0.155 0.022 265)"  # background: the night sky

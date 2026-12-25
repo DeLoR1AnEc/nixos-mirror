@@ -2,7 +2,8 @@
   # The rice's palette: ./palette.toml (OKLCH) is the one place colors are defined.
   # Built into Noctalia's palette (~/.config/noctalia/palettes/Sagittarius.json) and Umbriel's
   # colors (~/.config/umbriel/colors.toml, for config.toml's [include]); palette changes reach
-  # those on the next rebuild. The sky reads palette.toml live (see aspects/sky).
+  # those on the next rebuild. The greeter gets it in its greeter.toml (aspects/noctalia/greeter.nix);
+  # the sky reads palette.toml live (see aspects/sky).
   # Inspect every color: `python3 modules/aspects/palette/palette.py check modules/aspects/palette/palette.toml`
   den.aspects.palette.hjem =
     { pkgs, ... }:

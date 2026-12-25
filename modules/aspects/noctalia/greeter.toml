@@ -1,9 +1,45 @@
-# Noctalia greeter config → /var/lib/noctalia-greeter/greeter.toml
-#
-# Omitted keys keep the built-in default.
-# Full example: https://github.com/noctalia-dev/noctalia-greeter/blob/main/examples/greeter.toml
+# Noctalia greeter: every option that has a default, at its default (from the greeter's source;
+# it has no export command). Options that only do something once set (user, cursor, keyboard
+# layout, outputs, wallpaper, font) are left out.
+# Not defaults: [session].default picks Umbriel, and scheme = "Synced" uses the rice's palette,
+# which greeter.nix appends from aspects/palette as [appearance.palette] (all 16 keys, or the
+# greeter ignores it).
+# Deployed to /var/lib/noctalia-greeter/greeter.toml on activation; it wins over sync.toml.
 # Docs: https://docs.noctalia.dev/greeter/configuration/
 
 [session]
-# Session name from `noctalia-greeter sessions` or its .desktop filename.
-default = "umbriel"
+default = "umbriel"                   # a session name from `noctalia-greeter sessions`
+
+[appearance]
+scheme                   = "Synced"   # Synced (the palette below) or a built-in like Noctalia
+password_style           = "default"  # default | random
+hide_logo                = false
+power_buttons_position   = "bottom-right"  # bottom-right | bottom-left | top-left | top-right | hidden
+scheme_selector_position = "top-right"     # top-right | top-left | bottom-left | bottom-right | hidden
+theme_mode               = "dark"
+corner_radius_scale      = 1.0
+
+[clock]
+enabled        = true
+position       = "above-panel"   # above-panel | top-left | top-center | top-right | bottom-left | bottom-center | bottom-right
+time_format    = "{:%H:%M}"      # strftime or C++ chrono, like Noctalia; empty hides the line
+date_format    = "%A, %x"
+time_font_size = 48              # logical px before UI scaling
+date_font_size = 14
+
+[output]
+use_synced_settings = true       # use Noctalia Sync's layout/scales when not declared here
+
+[idle]
+timeout = 0                      # seconds before blanking outputs; 0 disables (0–86400)
+
+[pointer]
+accel_profile = "flat"           # flat | adaptive
+
+[keyboard]
+numlock = true
+
+[auth]
+auto_start_pam       = false     # start PAM when the password step appears (fingerprint, smartcard)
+allow_empty_password = false     # let an empty submit reach PAM
+request_timeout      = 60        # seconds per greetd reply (0–3600); 0 disables the watchdog

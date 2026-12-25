@@ -66,9 +66,10 @@ A night-sky star chart: Umbriel and Noctalia carry the look, apps just get dark 
 | Colors (13, OKLCH) | `modules/aspects/palette/palette.toml` | rebuild + switch (sky: restart it) |
 | Umbriel | `modules/aspects/umbriel/config.toml`, `keybinds.toml`, `rules.toml` | on save |
 | Noctalia | `modules/aspects/noctalia/config.toml`, `theme.toml`, `plugins.toml` | on save |
+| Login screen | `modules/aspects/noctalia/greeter.toml` | rebuild + switch |
 | Live sky background | `modules/aspects/sky/sky.py` | `systemctl --user restart sky` |
 
-Both `config.toml` files start as every option at its default; change values in place.
+The Umbriel, Noctalia and greeter configs start as every option at its default; change values in place.
 
 ```nu
 python3 modules/aspects/palette/palette.py check modules/aspects/palette/palette.toml   # gamut + contrast

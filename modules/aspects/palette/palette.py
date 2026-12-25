@@ -3,6 +3,7 @@
 
   palette.py noctalia palette.toml   Noctalia palette JSON (format 2) on stdout
   palette.py umbriel  palette.toml   Umbriel [colors] TOML on stdout
+  palette.py greeter  palette.toml   the Noctalia greeter's [appearance.palette] on stdout
   palette.py check    palette.toml   every color, with a warning for any outside sRGB
 
 Also imported by the sky: load() gives {name: (L, C, h, alpha)}, oklch() → RGBA floats.
@@ -125,6 +126,18 @@ def umbriel(p):
     return "\n".join(lines) + "\n"
 
 
+def greeter(p):
+    """The greeter's [appearance.palette]: all 16 keys (any missing makes it ignore the palette)."""
+    roles = {
+        "primary": "gold", "on_primary": "sky", "secondary": "teal", "on_secondary": "sky",
+        "tertiary": "gold_dim", "on_tertiary": "sky", "error": "alert", "on_error": "sky",
+        "surface": "surface", "on_surface": "text", "surface_variant": "raised", "on_surface_variant": "text_dim",
+        "outline": "line", "shadow": "sky", "hover": "raised", "on_hover": "text",
+    }
+    lines = ["", "# Generated from palette.toml by palette.py; edit the palette, not this.", "[appearance.palette]"]
+    return "\n".join(lines + [f'{role} = "{hexcode(p[name])}"' for role, name in roles.items()]) + "\n"
+
+
 def luminance(color):
     lin = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
     r, g, b, _ = oklch(*color)
@@ -177,4 +190,4 @@ if __name__ == "__main__":
     if what == "check":
         sys.exit(0 if check(palette) else 1)
     else:
-        print({"noctalia": noctalia, "umbriel": umbriel}[what](palette), end="")
+        print({"noctalia": noctalia, "umbriel": umbriel, "greeter": greeter}[what](palette), end="")
