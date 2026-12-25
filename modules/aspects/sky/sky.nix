@@ -2,10 +2,9 @@
 {
   # Live sky: the real sky straight overhead at the host's `location`, as Noctalia's background.
   # ./sky.py (the `sky` user service) renders frames and streams them to the ./plugins/sky
-  # Noctalia plugin, which also shows readouts as desktop widgets (wired up in noctalia's config).
-  # Stars, Moon and planets are computed offline; satellites (CelesTrak) and weather (Open-Meteo)
-  # are fetched and cached. Everything is live: edit sky.py, then `systemctl --user restart sky`;
-  # .luau edits hot-reload. Test a frame: `sky --once ~/sky.png [--at 2026-12-25T22:00:00+01:00]`.
+  # Noctalia plugin (wired up in noctalia's config). Stars, Moon and planets are computed offline;
+  # satellite elements come from CelesTrak and are cached. Everything is live: edit sky.py, then
+  # `systemctl --user restart sky`. Test a frame: `sky --once ~/sky.png [--at 2026-12-25T22:00:00+01:00]`.
   den.aspects.sky.includes = [
     (
       { host, ... }:
@@ -76,6 +75,7 @@
               SKY_CONSTELLATIONS = "${constellations}";
               SKY_CONSTELLATION_NAMES = "${constellationNames}";
               SKY_MOON_MAP = "${moonMap}";
+              SKY_PALETTE = live ../palette/palette.toml; # live, with palette.py next to it
             };
 
             sky = pkgs.writeShellScriptBin "sky" ''

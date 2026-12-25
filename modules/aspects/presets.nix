@@ -7,6 +7,7 @@
     <zram>
 
     <wayland>
+    <palette>
     <umbriel>
     <noctalia>
     <noctalia/greeter>

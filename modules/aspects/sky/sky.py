@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Live sky: the real sky straight overhead at SKY_LAT/SKY_LON, streamed to Noctalia.
 
-Looking up at the zenith (stereographic, so constellation shapes hold), scaled so the screen's
-corners touch the horizon. SKY_UP is the azimuth at the top of the screen.
+Looking up at the zenith (stereographic), with the ground invisible: the sky carries on below
+the horizon. SKY_ZOOM 1 puts the horizon at the screen's corners; less shows more. SKY_STRETCH
+squashes the dome vertically, so more sky fits at the cost of wider constellation shapes.
+SKY_UP is the azimuth at the top of the screen.
 
-  base    stars, names, Milky Way, constellations, Moon, planets, sky light   every BASE_EVERY s
-  frame   twinkle, satellites, drifting clouds over the cached base           SKY_FPS (more during passes)
+  base    stars, names, Milky Way, constellations, Moon, planets, moonlight   every BASE_EVERY s
+  frame   twinkle and satellites over the cached base                      SKY_FPS (more during passes)
 
 Frames go to the `delorianec/sky` Noctalia plugin over its pixel-stream socket
-(SOCK_SEQPACKET + memfd, see Noctalia's "Pixel streams" docs); readouts go to state.json
-for its desktop widget. Network (cached, optional): CelesTrak, Open-Meteo.
+(SOCK_SEQPACKET + memfd, see Noctalia's "Pixel streams" docs). Network (cached, optional): CelesTrak.
 
   sky.py                                   companion (systemd user unit `sky`)
   sky.py --once out.png [--at ISO-TIME]    render one frame to a PNG
@@ -18,7 +19,6 @@ for its desktop widget. Network (cached, optional): CelesTrak, Open-Meteo.
 import argparse
 import csv
 import fcntl
-import json
 import math
 import mmap
 import os
@@ -43,19 +43,19 @@ LAT, LON = float(env["SKY_LAT"]), float(env["SKY_LON"])
 PLACE = env.get("SKY_PLACE", "")
 W, H = (int(v) for v in env.get("SKY_SIZE", "1920x1080").split("x"))
 UP = float(env.get("SKY_UP", "270"))  # azimuth at the top of the screen; 270: west up, south right
-FPS = float(env.get("SKY_FPS", "2"))  # twinkle and clouds
+ZOOM = float(env.get("SKY_ZOOM", "0.85"))  # 1: the horizon at the corners; less shows more sky
+STRETCH = float(env.get("SKY_STRETCH", "0.6"))  # 0: round dome; 1: horizon ellipse matches the screen
+FPS = float(env.get("SKY_FPS", "2"))  # twinkle
 FPS_PASS = float(env.get("SKY_FPS_PASS", "6"))  # while a satellite is in view
 LINES = env.get("SKY_LINES", "1") == "1"
 NAMES = env.get("SKY_NAMES", "1") == "1"
-WEATHER = env.get("SKY_WEATHER", "1") == "1"
-CLOUD_SPEED = float(env.get("SKY_CLOUD_SPEED", "20"))  # x real wind, so the drift is visible
-FONT = env.get("SKY_FONT", "Source Sans 3")
+FONT = env.get("SKY_FONT", "Iosevka NF")
+GRID = env.get("SKY_GRID", "1") == "1"  # right ascension / declination lines
 CACHE = Path(env.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "sky"
 RUN = Path(env.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "sky"
 
 BASE_EVERY = 60
 TLE_EVERY = 6 * 3600  # CelesTrak asks for no more than every 2 h
-WEATHER_EVERY = 15 * 60
 # Always drawn (dim while in Earth's shadow) and labelled. Hubble never rises at Lublin's latitude.
 NAMED = {25544: "ISS", 48274: "TIANGONG"}
 # Plus CelesTrak's ~150 brightest satellites, drawn only when they'd really be visible.
@@ -63,49 +63,39 @@ PLANETS = {"VENUS": ("venus", -4.2), "JUPITER": ("jupiter barycenter", -2.4), "M
            "SATURN": ("saturn barycenter", 0.7), "MERCURY": ("mercury", 0.0)}
 
 CX, CY = W / 2, H / 2
-R = math.hypot(W, H) / 2  # horizon radius: the corners touch it
+R = ZOOM * math.hypot(W, H) / 2  # horizontal horizon radius on screen
+RY = R / (1 + STRETCH * (W / H - 1))  # vertical one: squashed, so more sky fits top to bottom
 S = H / 1080  # size scale for dots, strokes and type
 DITHER_NOISE = np.random.default_rng(1).integers(-1, 2, (H, W, 1), dtype=np.int16)
 
 
-# ── Colors (OKLCH, one blue hue for the sky) ─────────────────────────────────
-def oklch(L, C, h, a=1.0):
-    ar, br = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
-    l_ = (L + 0.3963377774 * ar + 0.2158037573 * br) ** 3
-    m_ = (L - 0.1055613458 * ar - 0.0638541728 * br) ** 3
-    s_ = (L - 0.0894841775 * ar - 1.2914855480 * br) ** 3
-    lin = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
-           -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
-           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
-    g = lambda x: 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
-    return tuple(min(1, max(0, g(max(0, v)))) for v in lin) + (a,)
+# ── Colors: the rice's palette (aspects/palette/palette.toml), read live ─────
+sys.dont_write_bytecode = True  # no __pycache__ in the repo
+PALETTE = env.get("SKY_PALETTE", "/config/modules/aspects/palette/palette.toml")
+sys.path.insert(0, os.path.dirname(PALETTE))
+import palette  # noqa: E402
+
+oklch = palette.oklch
+P = palette.load(PALETTE)
+LINE, LABEL, MILKY = oklch(*P["line"]), oklch(*P["text_dim"]), oklch(*P["text_dim"])
+GOLD, GOLD_DIM = oklch(*P["gold"]), oklch(*P["gold_dim"])
+SAT, MOON = oklch(*P["text"]), oklch(*P["text"])
 
 
-HUE = 265
-LINE = oklch(0.42, 0.035, HUE)
-LABEL = oklch(0.78, 0.025, HUE)
-MILKY = oklch(0.62, 0.025, HUE)
-GOLD = oklch(0.81, 0.115, 80)
-GOLD_DIM = oklch(0.62, 0.090, 75)
-SAT = oklch(0.90, 0.020, HUE)
-MOON = oklch(0.94, 0.018, 95)
-SUN = oklch(0.97, 0.06, 95)
-TWILIGHT = oklch(0.62, 0.11, 55)  # warm glow on the Sun's side
+def lifted(color, by):
+    """A palette color made lighter by `by` in OKLCH lightness."""
+    L, C, h, a = color
+    return oklch(L + by, C, h, a)
 
 
-def sky_colors(sun_alt, moon_bright):
-    """(zenith, horizon) background from the real Sun; a bright Moon lifts both a little."""
-    alt = min(max(sun_alt, -18), 15)
-    zen = np.interp(alt, [-18, -12, -6, 0, 15], [0.120, 0.150, 0.230, 0.420, 0.560])
-    hor = zen + np.interp(alt, [-18, -6, 0, 15], [0.035, 0.045, 0.090, 0.110])
-    chroma = np.interp(alt, [-18, -6, 0, 15], [0.022, 0.045, 0.080, 0.100])
-    lift = 0.035 * moon_bright
-    return oklch(zen + lift, chroma, HUE), oklch(hor + lift, chroma * 0.8, HUE - 10)
+# Always night: the real sky overhead, as if the Sun weren't there. The Moon still lights it.
+def sky_color(moon_bright):
+    return lifted(P["sky"], 0.035 * moon_bright)
 
 
-def limiting_mag(sun_alt, moon_bright):
+def limiting_mag(moon_bright):
     # Suburban dark sky; a bright Moon washes out faint stars and the Milky Way.
-    return float(np.interp(sun_alt, [-18, -12, -6, 0, 5], [6.0, 4.5, 1.5, -2.0, -4.5])) - 2.4 * moon_bright
+    return 6.0 - 2.4 * moon_bright
 
 
 # ── Data ─────────────────────────────────────────────────────────────────────
@@ -240,31 +230,12 @@ def sat_altaz(sats, times):
     return alt, az, lit
 
 
-WMO = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "fog",
-       51: "drizzle", 53: "drizzle", 55: "drizzle", 56: "freezing drizzle", 57: "freezing drizzle",
-       61: "rain", 63: "rain", 65: "heavy rain", 66: "freezing rain", 67: "freezing rain",
-       71: "snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "showers", 81: "showers",
-       82: "heavy showers", 85: "snow showers", 86: "snow showers", 95: "thunderstorm",
-       96: "thunderstorm", 99: "thunderstorm"}
-
-
-def weather():
-    if not WEATHER:
-        return None
-    url = (f"https://api.open-meteo.com/v1/forecast?latitude={LAT:.2f}&longitude={LON:.2f}"
-           "&current=temperature_2m,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms")
-    try:
-        return json.loads(cached("weather.json", WEATHER_EVERY, lambda: fetch(url)) or "{}").get("current")
-    except ValueError:
-        return None
-
-
 # ── Geometry: looking straight up ────────────────────────────────────────────
 def project(alt, az):
     """Stereographic from the zenith; looking up, east is mirrored relative to a map."""
-    r = R * np.tan(np.radians(90 - np.asarray(alt, float)) / 2)
+    r = np.tan(np.radians(90 - np.asarray(alt, float)) / 2)  # 1 at the horizon
     a = np.radians(np.asarray(az, float) - UP)
-    return CX - r * np.sin(a), CY - r * np.cos(a)
+    return CX - R * r * np.sin(a), CY - RY * r * np.cos(a)
 
 
 def altaz(body, t):
@@ -293,22 +264,6 @@ def screen_dir(alt, az, alt1, az1):
     return v / np.linalg.norm(v)
 
 
-# Clouds: a soft periodic noise field in screen space, drifting with the wind.
-def _noise(n=512, seed=11):
-    rng = np.random.default_rng(seed)
-    k = np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n))
-    amp = np.where(k >= 6, np.maximum(k, 1) ** -2.6, 0)
-    field = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * amp))
-    ranks = field.ravel().argsort().argsort().reshape(n, n)
-    return ranks / ranks.max()  # uniform on [0,1]: threshold 1-c covers exactly c
-
-
-CLOUD_K = 6  # cloud grid: one cell per 6 screen pixels, smoothed when scaled up
-TEXEL = 4.0 * S  # screen pixels per noise texel: features come out ~340 px across
-NOISE = _noise()
-CLOUD_X, CLOUD_Y = np.meshgrid(np.arange(W // CLOUD_K + 1) * CLOUD_K / TEXEL, np.arange(H // CLOUD_K + 1) * CLOUD_K / TEXEL)
-
-
 # ── Drawing ──────────────────────────────────────────────────────────────────
 def glow(cr, x, y, radius, color, alpha):
     g = cairo.RadialGradient(x, y, 0, x, y, radius)
@@ -319,7 +274,7 @@ def glow(cr, x, y, radius, color, alpha):
     cr.fill()
 
 
-def label(cr, x, y, text, color, alpha, size=11.5, spacing=1.2, align="left"):
+def label(cr, x, y, text, color, alpha, size=11.5, spacing=0.8, align="left"):
     """Small uppercase type with tracking."""
     cr.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
     cr.set_font_size(size * S)
@@ -356,8 +311,17 @@ def paint_scaled(cr, surf, k, x=0.0, y=0.0):
 
 
 # The Moon's surface: NASA's LRO albedo map (equirectangular, longitude 0 at the centre).
+# Softened on load: blurred so craters and rays dissolve into the maria, and lower in contrast.
+def _soft_moon(path, passes=6, contrast=0.65):
+    m = np.fromfile(path, np.uint8).reshape(512, 1024) / 255
+    for _ in range(passes):  # box blur, wrapping in longitude
+        m = sum(np.roll(m, d, 1) for d in range(-2, 3)) / 5
+        m = sum(np.roll(m, d, 0) for d in range(-2, 3)) / 5
+    return m.mean() + (m - m.mean()) * contrast
+
+
 _moon_map = env.get("SKY_MOON_MAP")
-MOON_MAP = np.fromfile(_moon_map, np.uint8).reshape(512, 1024) / 255 if _moon_map else None
+MOON_MAP = _soft_moon(_moon_map) if _moon_map else None
 
 
 def moon_surface(r, north, west, sun_vec):
@@ -408,12 +372,50 @@ def draw_moon(cr, t, alt, az, sun_alt, sun_az, illum, r):
     cr.paint()
 
 
+def on_screen(x, y, margin=0.0):
+    return (x > -margin) & (x < W + margin) & (y > -margin) & (y < H + margin)
+
+
+def _grid_lines():
+    """Declination circles every 30° and right-ascension meridians every 2 h, as point runs."""
+    runs = [(np.arange(0, 24.01, 0.1), np.full(241, d), d == 0) for d in (-60, -30, 0, 30, 60)]
+    runs += [(np.full(161, h), np.arange(-80, 80.1, 1.0), False) for h in range(0, 24, 2)]
+    ra = np.concatenate([r for r, _, _ in runs])
+    dec = np.concatenate([d for _, d, _ in runs])
+    sizes = [len(r) for r, _, _ in runs]
+    return Star(ra_hours=ra, dec_degrees=dec), sizes, [eq for _, _, eq in runs]
+
+
+GRID_POINTS, GRID_SIZES, GRID_EQUATOR = _grid_lines()
+
+
+def draw_grid(cr, t):
+    """The celestial coordinate grid, very faint; it turns with the stars."""
+    x, y = project(*altaz(GRID_POINTS, t))
+    near = on_screen(x, y, W / 2)
+    cr.set_line_width(0.8 * S)
+    for equator in (False, True):
+        start = 0
+        for size, eq in zip(GRID_SIZES, GRID_EQUATOR):
+            if eq == equator:
+                pen = False
+                for k in range(start, start + size):
+                    if not near[k] or (pen and abs(x[k] - x[k - 1]) + abs(y[k] - y[k - 1]) > W / 4):
+                        pen = False  # off screen, or a jump: lift the pen
+                        continue
+                    (cr.line_to if pen else cr.move_to)(x[k], y[k])
+                    pen = True
+            start += size
+        cr.set_source_rgba(*LINE[:3], 0.75 if equator else 0.45)
+        cr.stroke()
+
+
 def draw_milky_way(cr, alt, az, strength):
     """Point density on a coarse grid, blurred, painted as a soft glow."""
     k = 8
     gw, gh = W // k + 1, H // k + 1
     x, y = project(alt, az)
-    ok = (alt > 0) & (x >= 0) & (x < W) & (y >= 0) & (y < H)
+    ok = on_screen(x, y)
     grid = np.zeros((gh, gw))
     np.add.at(grid, ((y[ok] / k).astype(int), (x[ok] / k).astype(int)), 1)
     for _ in range(4):
@@ -428,28 +430,20 @@ def draw_milky_way(cr, alt, az, strength):
     paint_scaled(cr, image_surface(img), k)
 
 
-def render_base(now, wx):
+def render_base(now):
     t = ts.from_datetime(now)
     sun_alt, sun_az = altaz(sun, t)
     moon_alt, moon_az = altaz(moon, t)
     illum = float(almanac.fraction_illuminated(eph, "moon", t))
     moon_bright = illum if moon_alt > 0 else 0.0
-    lim = limiting_mag(sun_alt, moon_bright)
+    lim = limiting_mag(moon_bright)
 
     surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
     cr = cairo.Context(surf)
-    zen, hor = sky_colors(sun_alt, moon_bright)
-    g = cairo.RadialGradient(CX, CY, 0, CX, CY, R)
-    g.add_color_stop_rgba(0, *zen)  # flat over the screen; the horizon lift only reaches the corners
-    g.add_color_stop_rgba(0.80, *zen)
-    g.add_color_stop_rgba(1, *hor)
-    cr.set_source(g)
+    zen = sky_color(moon_bright)
+    cr.set_source_rgba(*zen)  # no horizon, so no horizon haze: one tone
     cr.paint()
-    strength = float(np.interp(sun_alt, [-18, -10, -3, 3, 12], [0, 0.25, 0.55, 0.4, 0]))
-    if strength > 0:  # twilight on the Sun's side, even with the Sun below the horizon
-        sx, sy = project(max(sun_alt, -30), sun_az)
-        glow(cr, float(sx), float(sy), R * 1.3, TWILIGHT, strength)
-    if moon_alt > -5:
+    if on_screen(*project(moon_alt, moon_az), 400 * S):
         mx, my = project(moon_alt, moon_az)
         glow(cr, float(mx), float(my), R * 0.35, MOON, 0.06 * moon_bright)
     surf.flush()  # ±1 noise on the dark gradient hides 8-bit banding
@@ -463,27 +457,37 @@ def render_base(now, wx):
     alt, az = altaz(STARS, t)
     x, y = project(alt, az)
     dark = lim > 2.5
-    if LINES and dark:
-        cr.set_line_width(1.0 * S)
+    near = on_screen(x, y, W)  # endpoints far off screen (near the nadir) would streak across
+    if GRID:
+        draw_grid(cr, t)
+    if LINES and dark:  # thin, and stopping short of the stars they join
+        cr.set_line_width(0.7 * S)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
-        for want, color, a in ((False, LINE, 0.22), (True, GOLD_DIM, 0.30)):  # Sagittarius, a touch warmer
+        for want, color, a in ((False, LINE, 0.62), (True, GOLD_DIM, 0.42)):  # Sagittarius, a touch warmer
             for i, j, sgr in SEGMENTS:
-                if sgr == want and alt[i] > -20 and alt[j] > -20:
-                    cr.move_to(x[i], y[i])
-                    cr.line_to(x[j], y[j])
+                if sgr != want or not (near[i] and near[j]):
+                    continue
+                dx, dy = x[j] - x[i], y[j] - y[i]
+                length = math.hypot(dx, dy)
+                gi, gj = star_radius(MAG[i]) + 4 * S, star_radius(MAG[j]) + 4 * S
+                if length <= gi + gj + 2 * S:
+                    continue
+                ux, uy = dx / length, dy / length
+                cr.move_to(x[i] + ux * gi, y[i] + uy * gi)
+                cr.line_to(x[j] - ux * gj, y[j] - uy * gj)
             cr.set_source_rgba(*color[:3], a)
             cr.stroke()
     if NAMES and dark:  # constellation names, very faint, at the middle of their visible stars
         for con, idx in MEMBERS.items():
-            idx = [i for i in idx if alt[i] > 8 and 0 <= x[i] < W and 0 <= y[i] < H]
+            idx = [i for i in idx if on_screen(x[i], y[i])]
             if len(idx) >= 3:
                 label(cr, float(np.mean(x[idx])), float(np.mean(y[idx])), CON_NAMES.get(con, con), LABEL, 0.16,
-                      size=11, spacing=3.5, align="center")
+                      size=11, spacing=2.5, align="center")
 
-    vis = np.where((alt > 0) & (MAG < lim + 0.6) & (x > -10) & (x < W + 10) & (y > -10) & (y < H + 10))[0]
+    vis = np.where((MAG < lim + 0.6) & on_screen(x, y, 10))[0]
     twinkle = []
     for i in vis:
-        fade = min(1.0, (lim + 0.6 - MAG[i]) / 1.2) * min(1.0, 0.35 + alt[i] / 20)  # faint, and dimmer low down
+        fade = min(1.0, (lim + 0.6 - MAG[i]) / 1.2)
         r = star_radius(MAG[i])
         if MAG[i] < 1.5:
             glow(cr, x[i], y[i], r * 5, TINT[i], 0.18 * fade)
@@ -492,12 +496,12 @@ def render_base(now, wx):
         cr.fill()
         if MAG[i] < 3.0:
             twinkle.append((float(x[i]), float(y[i]), r))
-        if NAMES and STAR_NAMES[i] and MAG[i] < 1.6 and alt[i] > 4:
+        if NAMES and STAR_NAMES[i] and MAG[i] < 1.6:
             label(cr, x[i] + r + 7 * S, y[i] + 4 * S, STAR_NAMES[i], TINT[i], 0.45 * fade)
 
     for name, (key, pmag) in PLANETS.items():
         palt, paz = altaz(eph[key], t)
-        if palt > 0 and pmag < lim + 1:
+        if pmag < lim + 1 and on_screen(*project(palt, paz), 10):
             px_, py_ = (float(v) for v in project(palt, paz))
             glow(cr, px_, py_, 10 * S, GOLD_DIM, 0.25)
             r = (3.0 if pmag < -1 else 2.3) * S
@@ -507,52 +511,14 @@ def render_base(now, wx):
             if NAMES:
                 label(cr, px_ + r + 7 * S, py_ + 4 * S, name, GOLD_DIM, 0.7)
 
-    if sun_alt > -1:
-        px_, py_ = (float(v) for v in project(sun_alt, sun_az))
-        glow(cr, px_, py_, 140 * S, SUN, 0.35)
-        cr.arc(px_, py_, 14 * S, 0, 2 * math.pi)
-        cr.set_source_rgba(*SUN)
-        cr.fill()
-    if moon_alt > -1:
+    if on_screen(*project(moon_alt, moon_az), 40 * S):
         draw_moon(cr, t, moon_alt, moon_az, sun_alt, sun_az, illum, 26 * S)
 
-    state = {
-        "place": PLACE, "lat": LAT, "lon": LON,
-        "sun_alt": round(float(sun_alt), 1), "moon_alt": round(float(moon_alt), 1),
-        "moon_illum": round(illum, 3), "waxing": float(almanac.moon_phase(eph, t).degrees) < 180,
-        "weather": {"temp": wx.get("temperature_2m"), "cloud": wx.get("cloud_cover"),
-                    "sky": WMO.get(wx.get("weather_code"), "")} if wx else None,
-    }
-    return {"surface": surf, "twinkle": twinkle, "bg": zen, "sun_alt": float(sun_alt),
-            "moon_bright": moon_bright, "wx": wx, "state": state}
-
-
-def draw_clouds(cr, base, now):
-    """Soft translucent patches drifting with the real wind; real cover sets the amount (capped)."""
-    wx = base["wx"]
-    if not wx or wx.get("cloud_cover") is None:
-        return
-    cover = 0.05 + 0.40 * wx["cloud_cover"] / 100
-    # wind blows "from" its direction; on screen, azimuth a points along (-sin(a-UP), -cos(a-UP))
-    to = math.radians((wx.get("wind_direction_10m") or 0) + 180 - UP)
-    shift = (wx.get("wind_speed_10m") or 0) * CLOUD_SPEED * 0.065 * now.timestamp() / TEXEL  # ~4 px/s at 3 m/s
-    n = NOISE.shape[0]
-    fx = (CLOUD_X + shift * math.sin(to)).astype(int) % n
-    fy = (CLOUD_Y + shift * math.cos(to)).astype(int) % n
-    d = np.clip((NOISE[fy, fx] - (1 - cover)) / 0.35, 0, 1)
-    d = d * d * (3 - 2 * d)  # smoothstep: soft edges
-    day = base["sun_alt"] > -4
-    color = oklch(0.95, 0.006, 250) if day else oklch(0.30 + 0.10 * base["moon_bright"], 0.014, 270)
-    a = d * (0.30 if day else 0.22)
-    img = np.zeros(d.shape + (4,), np.uint8)
-    for c in range(3):
-        img[..., 2 - c] = (color[c] * a * 255).astype(np.uint8)
-    img[..., 3] = (a * 255).astype(np.uint8)
-    paint_scaled(cr, image_surface(img), CLOUD_K)
+    return {"surface": surf, "twinkle": twinkle, "bg": zen, "sun_alt": float(sun_alt)}
 
 
 def render_frame(base, now, frame, frame_no):
-    """Copy the base into `frame`, add twinkle, satellites and clouds. Returns whether a satellite shows."""
+    """Copy the base into `frame`, add twinkle and satellites. Returns whether a satellite shows."""
     cr = cairo.Context(frame)
     cr.set_source_surface(base["surface"])
     cr.paint()
@@ -568,10 +534,11 @@ def render_frame(base, now, frame, frame_no):
     if sats["arr"] is not None:
         alt, az, lit = sat_altaz(sats, [now - timedelta(seconds=3 * k) for k in range(16)])
         dark = base["sun_alt"] < -6
-        for i in np.where(alt[:, 0] > 0)[0]:
+        sx, sy = project(alt[:, 0], az[:, 0])
+        for i in np.where(on_screen(sx, sy, 20) & (alt[:, 0] > -60))[0]:
             named, visible = sats["named"][i], bool(lit[i] and dark)
-            if not named and not (visible and alt[i, 0] > 5):
-                continue  # unnamed ones only when you could really see them
+            if not named and not visible:
+                continue  # unnamed ones only when they're sunlit against a dark sky
             shown = True
             color = (GOLD if visible else GOLD_DIM) if named else SAT
             tx, ty = project(alt[i], az[i])
@@ -590,7 +557,6 @@ def render_frame(base, now, frame, frame_no):
             if named and NAMES:
                 label(cr, x0 + 9 * S, y0 - 7 * S, sats["names"][i], color, 0.85)
 
-    draw_clouds(cr, base, now)
     frame.flush()
     return shown
 
@@ -680,12 +646,6 @@ def copy_rgb(frame, out):
     out[..., :3] = src[..., 2::-1]
 
 
-def write_state(state):
-    tmp = RUN / ".state.json"
-    tmp.write_text(json.dumps(state))
-    tmp.replace(RUN / "state.json")
-
-
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--once", metavar="PNG")
@@ -696,7 +656,7 @@ def main():
 
     if args.once:
         now = datetime.fromisoformat(args.at).astimezone(timezone.utc) if args.at else datetime.now(timezone.utc)
-        render_frame(render_base(now, weather()), now, frame, 0)
+        render_frame(render_base(now), now, frame, 0)
         frame.write_to_png(args.once)
         return
 
@@ -707,8 +667,7 @@ def main():
         start = time.time()
         now = datetime.now(timezone.utc)
         if base is None or start - base_at >= BASE_EVERY:
-            base, base_at = render_base(now, weather()), start
-            write_state(base["state"])
+            base, base_at = render_base(now), start
         if stream.wants_frame():
             shown = render_frame(base, now, frame, frame_no)
             frame_no += 1

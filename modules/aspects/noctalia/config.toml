@@ -141,8 +141,8 @@ show_app_icon = true                # show application icons over window preview
 enabled             = true
 fill_mode           = "crop"        # center | crop | fit | stretch | repeat | span
 fill_color          = ""            # optional fallback/fill color: prefer a color role token; fixed hex also works
-transition          = ["fade"]      # the sky wallpaper changes every few seconds during satellite passes
-transition_duration = 400           # milliseconds
+transition          = ["fade", "wipe", "disc", "stripes", "zoom", "honeycomb", "vortex", "pixel", "diamond", "golden", "melt", "crt"]
+transition_duration = 1500          # milliseconds
 edge_smoothness     = 0.3
 transition_on_startup = false       # animate the first wallpaper at shell startup (v4-style)
 sync_transitions      = true        # all monitors use the same transition effect per change
@@ -515,15 +515,7 @@ pinned              = []            # e.g. ["firefox", "code", "kitty"]
 # ── Desktop Widgets ───────────────────────────────────────────────────────────
 
 [desktop_widgets]
-enabled = true
-
-# Readouts from the sky plugin (modules/aspects/sky). Move them with `noctalia msg desktop-widgets-edit`.
-[desktop_widgets.widget.sky_info]
-type   = "delorianec/sky:info"
-output = "HDMI-A-2"
-cx     = 272.0
-cy     = 968.0
-
+# enabled = true
 # # When set, widget_order is the active widget list and stacking order.
 # # widget_order = ["clock_main"]
 #
