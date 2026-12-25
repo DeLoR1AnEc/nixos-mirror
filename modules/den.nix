@@ -41,7 +41,7 @@
         }
       );
       default = null;
-      description = "City-level location (the sky wallpaper's sky and weather). Keep it coarse.";
+      description = "City-level location, for the sky background. Keep it coarse.";
     };
   };
 

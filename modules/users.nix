@@ -12,8 +12,6 @@ let
 
       # Login password hash comes from `passwords/delorianec` in secrets.yaml.
       secretPassword = true;
-      # Fallback while secrets.yaml doesn't exist yet. Delete once the secret is in place.
-      hashedPassword = "$7$GU..../....442VWlj2O0QtUH32KxX51/$W/2FfevRD35BB6bJ182ctnVfYWJiboTBGGQiNVbFxK7";
 
       groups = [
         "docker"
@@ -40,17 +38,7 @@ let
       ++ (u.includes or [ ]);
 
       # `user` class = users.users.<name> on each host.
-      user =
-        { osConfig, ... }:
-        {
-          # Only when the sops secret isn't active (see aspects/secrets).
-          initialHashedPassword =
-            if u ? hashedPassword && osConfig.users.users.${name}.hashedPasswordFile == null then
-              u.hashedPassword
-            else
-              null;
-          extraGroups = u.groups or [ ];
-        };
+      user.extraGroups = u.groups or [ ];
     };
   };
 in
