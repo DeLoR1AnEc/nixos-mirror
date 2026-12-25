@@ -14,8 +14,9 @@
       programs.umbriel.enable = true;
 
       # ~/.config/umbriel/config.toml → ./config.toml in /config (live: Umbriel reloads on save).
-      # Started as a copy of Umbriel's packaged starter config (examples/config.toml).
-      # Umbriel reports config errors at runtime; check edits with `umbriel config validate`.
+      # config.toml holds every option at its default (generated from `umbriel config schema`);
+      # ./keybinds.toml and ./rules.toml are included from /config directly, so they're live too.
+      # Check edits with `umbriel config validate`; a broken file at startup means built-in defaults.
       xdg.config.files."umbriel/config.toml".source = live ./config.toml;
     };
 

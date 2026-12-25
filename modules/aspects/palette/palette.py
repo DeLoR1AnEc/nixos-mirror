@@ -93,18 +93,31 @@ def noctalia(p):
 
 
 def umbriel(p):
-    """Umbriel's [colors], all from the palette."""
+    """All of Umbriel's [colors], from the palette. Opacities follow Umbriel's own defaults."""
     a = lambda name, alpha: p[name][:3] + (alpha,)
     sections = {
         "colors": {
             "background": p["surface"], "text_primary": p["text"], "text_muted": p["text_dim"],
             "accent_primary": p["gold"], "accent_secondary": p["teal"], "warning": p["gold"],
             "error": p["alert"], "insert_hint": a("gold", 0.5), "backdrop": p["sky"],
-            "shadow": (0.0, 0.0, 0.0, 0.5),
+            "shadow": a("sky", 0.5),
         },
         "colors.border": {"focused": p["gold"], "unfocused": p["line"], "outer": p["surface"]},
-        "colors.overview": {"background_tint": a("sky", 0.35), "workspace_background": a("surface", 0.4),
+        "colors.overview": {"background_tint": a("sky", 0.19), "workspace_background": a("sky", 0.27),
                             "badge": p["gold"]},
+        "colors.tab_bar": {
+            "background": p["surface"], "tab_gap": p["sky"], "text": p["text_dim"],
+            "active": p["gold"], "active_text": p["sky"],
+            "active_unfocused": p["line"], "active_unfocused_text": p["text"],
+            "urgent": p["alert"], "urgent_text": p["sky"],
+        },
+        "colors.title_bar": {
+            "background": p["raised"], "background_unfocused": p["surface"],
+            "text": p["text"], "text_unfocused": p["text_dim"],
+            "close": p["alert"], "close_glyph": p["sky"], "close_glyph_hover": p["sky"],
+            "maximize": p["gold"], "maximize_glyph": p["sky"], "maximize_glyph_hover": p["sky"],
+            "minimize": p["gold_dim"], "minimize_glyph": p["sky"], "minimize_glyph_hover": p["sky"],
+        },
     }
     lines = ["# Generated from palette.toml by palette.py; edit the palette, not this."]
     for name, keys in sections.items():
