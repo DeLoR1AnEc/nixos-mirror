@@ -1,0 +1,76 @@
+# Starship, the prompt (aspects/shell). Live: every new prompt reads it.
+# Only the terminal's 16 colors (named), so it follows the palette through foot's colors.
+#   ~/config  main [!+]  ❄ nix  took 3s  ✗ 1                                  14:35:23
+#   ✦
+# Docs: https://starship.rs/config/
+
+"$schema" = "https://starship.rs/config-schema.json"
+
+add_newline = true
+format = """
+$directory$git_branch$git_state$git_status$nix_shell$python$cmd_duration$jobs$status
+$character"""
+right_format = "$time"
+
+[character]
+success_symbol = "[✦](bright-white)"
+error_symbol   = "[✦](red)"
+
+[directory]
+style             = "bold bright-white"
+read_only         = " 󰌾"
+read_only_style   = "bright-black"
+truncation_length = 4
+truncate_to_repo  = false
+truncation_symbol = "…/"
+format            = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = " "
+style  = "white"
+format = "[$symbol$branch(:$remote_branch)]($style) "
+
+[git_state]
+style  = "yellow"
+format = "[$state( $progress_current/$progress_total)]($style) "
+
+[git_status]
+style  = "yellow"
+format = "([\\[$all_status$ahead_behind\\]]($style) )"
+
+[nix_shell]
+symbol         = "❄ "
+style          = "blue"
+impure_msg     = ""
+pure_msg       = "pure"
+format         = "[$symbol$state( $name)]($style) "
+heuristic      = false                    # PATH always has /nix/store on NixOS
+
+[python]
+symbol = " "
+style  = "bright-black"
+format = '[(${symbol}$virtualenv)]($style) '
+detect_extensions = []
+detect_files      = []
+
+[cmd_duration]
+min_time = 2000
+style    = "bright-black"
+format   = "[took $duration]($style) "
+
+[jobs]
+symbol = "⚙ "
+style  = "bright-black"
+format = "[$symbol$number]($style) "
+
+[status]
+disabled = false
+symbol   = "✗ "
+style    = "red"
+format   = "[$symbol$status]($style) "
+
+[time]
+disabled    = false
+time_format = "%H:%M:%S"
+style       = "bright-black"
+format      = "[$time]($style)"

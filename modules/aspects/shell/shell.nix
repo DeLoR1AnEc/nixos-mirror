@@ -1,5 +1,8 @@
+{ live, ... }:
 {
   # Login shell stays bash (safe for scripts / TTY rescue); interactive sessions exec into nushell.
+  # The prompt is Starship (./starship.toml), set up for nushell through vendor autoload.
+  # ./config.nu and ./starship.toml are live: new shells and prompts read them.
   den.aspects.shell = {
     nixos =
       { pkgs, ... }:
@@ -15,6 +18,9 @@
         '';
 
         users.defaultUserShell = pkgs.bashInteractive;
+
+        # Starship's nushell init, where nushell autoloads it from (share/nushell/vendor/autoload).
+        environment.pathsToLink = [ "/share/nushell" ];
 
         # CLI toolbox, on every host. (grep/sed/awk/tar/xz/zstd/curl/which come with NixOS itself.)
         environment.systemPackages = with pkgs; [
@@ -73,6 +79,14 @@
           whois
           ipcalc
 
+          # Prompt
+          starship
+          (runCommand "starship-nushell" { } ''
+            mkdir -p $out/share/nushell/vendor/autoload
+            # Not starship.nu: the starship package puts its completions there.
+            ${starship}/bin/starship init nu > $out/share/nushell/vendor/autoload/starship-init.nu
+          '')
+
           # Misc
           tealdeer
           imagemagick
@@ -103,7 +117,8 @@
           export PATH="$HOME/.local/bin:$GOPATH:$CARGO_HOME:$NPM_CONFIG_PREFIX:$PATH"
         '';
 
-        xdg.config.files."nushell/config.nu".source = ./config.nu;
+        xdg.config.files."nushell/config.nu".source = live ./config.nu;
+        xdg.config.files."starship.toml".source = live ./starship.toml;
       };
   };
 }
