@@ -1,23 +1,46 @@
-# The rice's palette: thirteen colors, nothing else. OKLCH, like CSS: oklch(L C h)
-# (L lightness 0–1, C chroma, h hue°). One night-blue hue for everything but the accents.
-# Proportions: ~70% sky, ~25% surfaces/lines/text, ≤5% gold.
+# The rice's palette. OKLCH, like CSS: oklch(L C h) (L lightness 0–1, C chroma, h hue°).
+# One night-blue hue for everything but the hues below and the accent.
+# Proportions: ~70% sky, ~25% surfaces/lines/text, ≤5% accent.
 # palette.py maps these onto Noctalia's, Umbriel's and the greeter's color roles (and derives the
 # terminal's 16 colors from them); the sky reads them live. `palette.py check palette.toml` verifies
-# gamut and contrast.
+# gamut and contrast for every accent.
 
 sky       = "oklch(0.155 0.022 265)"  # background: the night sky
 surface   = "oklch(0.195 0.026 265)"  # panels, bar
-raised    = "oklch(0.240 0.030 265)"  # cards, hover, clouds
+raised    = "oklch(0.240 0.030 265)"  # cards, hover
 line      = "oklch(0.320 0.032 265)"  # borders, separators, constellation lines, grid
 text_dim  = "oklch(0.700 0.025 265)"  # secondary text, labels, the Milky Way
 text      = "oklch(0.915 0.012 265)"  # text, the Moon, bright satellites
-gold      = "oklch(0.790 0.145 70)"   # the one accent: focus, active, ISS and Tiangong (OpenCode's amber)
-gold_dim  = "oklch(0.620 0.115 70)"   # inactive accent, planets, Sagittarius
+gold      = "oklch(0.790 0.145 70)"   # warnings; terminal yellow
 alert     = "oklch(0.700 0.150 32)"   # errors (Antares red); terminal red
 teal      = "oklch(0.740 0.075 195)"  # rare secondary state (nebula teal); terminal cyan
 
 # The rest of the terminal's hues (and success = green). Same lightness as teal, so none shouts.
-# Terminal yellow is gold.
 green     = "oklch(0.740 0.100 145)"
 blue      = "oklch(0.740 0.100 255)"
 magenta   = "oklch(0.740 0.100 320)"
+
+# The one accent: focus, active, the clock, ISS and Tiangong. `accent_dim`: inactive accent,
+# planets, Sagittarius. Switch live with `accent <name>` (Noctalia, Umbriel, the sky); the greeter
+# takes the selected one at the next rebuild.
+accent = "brass"
+
+[accents.gold]      # amber, the original
+accent     = "oklch(0.790 0.145 70)"
+accent_dim = "oklch(0.620 0.115 70)"
+
+[accents.rose]      # H-alpha: the glow of emission nebulae
+accent     = "oklch(0.720 0.140 355)"
+accent_dim = "oklch(0.610 0.110 355)"
+
+[accents.phosphor]  # radar and plotter phosphor
+accent     = "oklch(0.860 0.160 128)"
+accent_dim = "oklch(0.650 0.120 128)"
+
+[accents.ice]       # Vega: a hot blue-white star
+accent     = "oklch(0.820 0.090 225)"
+accent_dim = "oklch(0.630 0.070 225)"
+
+[accents.brass]     # pale brass, an old instrument's dial
+accent     = "oklch(0.860 0.090 95)"
+accent_dim = "oklch(0.650 0.075 95)"

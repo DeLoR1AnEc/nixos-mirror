@@ -11,7 +11,7 @@ source            = "custom"                 # builtin | wallpaper | community |
 sync_color_scheme = true
 terminal_colors   = "palette"
 wallpaper_scheme  = "m3-content"
-custom_palette    = "Sagittarius"
+custom_palette    = "Sagittarius-brass"
 
 [theme.templates]
 enable_builtin_templates   = true
