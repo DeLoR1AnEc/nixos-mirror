@@ -97,7 +97,7 @@ def sky_colors(sun_alt, moon_bright):
     """(zenith, horizon) background from the real Sun; a bright Moon lifts both a little."""
     alt = min(max(sun_alt, -18), 15)
     zen = np.interp(alt, [-18, -12, -6, 0, 15], [0.120, 0.150, 0.230, 0.420, 0.560])
-    hor = np.interp(alt, [-18, -12, -6, 0, 15], [0.200, 0.240, 0.320, 0.560, 0.720])
+    hor = zen + np.interp(alt, [-18, -6, 0, 15], [0.035, 0.045, 0.090, 0.110])
     chroma = np.interp(alt, [-18, -6, 0, 15], [0.022, 0.045, 0.080, 0.100])
     lift = 0.035 * moon_bright
     return oklch(zen + lift, chroma, HUE), oklch(hor + lift, chroma * 0.8, HUE - 10)
@@ -355,20 +355,13 @@ def paint_scaled(cr, surf, k, x=0.0, y=0.0):
     cr.paint()
 
 
-# The Moon's surface: maria and bright craters at their real selenographic positions
-# (lat, lon east, radius in degrees, albedo); the rest is highland with crater speckle.
-MARIA = [(33, -16, 17, 0.30), (28, 17, 10, 0.32), (8, 31, 11, 0.30), (17, 59, 7, 0.28),
-         (-8, 51, 9, 0.34), (-15, 35, 6, 0.36), (-21, -17, 9, 0.36), (-24, -39, 6, 0.33),
-         (18, -57, 20, 0.33), (0, -45, 15, 0.35), (-8, -60, 9, 0.38), (56, -10, 6, 0.38),
-         (56, 15, 6, 0.40), (13, 4, 4, 0.36), (7, -31, 7, 0.37), (-10, -23, 6, 0.38)]
-CRATERS = [(-43, -11, 2.2, 0.98), (10, -20, 1.8, 0.92), (8, -38, 1.5, 0.92), (24, -48, 1.4, 0.98)]
-_rng = np.random.default_rng(21)
-SPECKLE = list(zip(_rng.uniform(-80, 80, 400), _rng.uniform(-90, 90, 400), _rng.uniform(0.8, 2.2, 400),
-                   _rng.uniform(-0.07, -0.01, 400)))  # faint darkening only
+# The Moon's surface: NASA's LRO albedo map (equirectangular, longitude 0 at the centre).
+_moon_map = env.get("SKY_MOON_MAP")
+MOON_MAP = np.fromfile(_moon_map, np.uint8).reshape(512, 1024) / 255 if _moon_map else None
 
 
 def moon_surface(r, north, west, sun_vec):
-    """Per-pixel Moon: albedo map × real lighting, supersampled ×3 for clean edges."""
+    """Per-pixel Moon: the real albedo map × real lighting, supersampled ×3 for clean edges."""
     k = 3
     n = (int(2 * r) + 2) * k
     c = (n - 1) / 2
@@ -380,21 +373,17 @@ def moon_surface(r, north, west, sun_vec):
     # selenographic coordinates: lunar north toward celestial north, east toward sky west
     lat = np.degrees(np.arcsin(np.clip(u * north[0] + v * north[1], -1, 1)))
     lon = np.degrees(np.arctan2(u * west[0] + v * west[1], z))
-    alb = np.full(u.shape, 0.74)
-    lr, lor = np.radians(lat), np.radians(lon)
-    for la, lo, rad, a in MARIA + CRATERS + SPECKLE:
-        cosd = np.sin(lr) * math.sin(math.radians(la)) + np.cos(lr) * math.cos(math.radians(la)) * np.cos(lor - math.radians(lo))
-        dist = np.degrees(np.arccos(np.clip(cosd, -1, 1)))
-        if a > 0.2:  # maria (flat-topped, so neighbours merge) and bright craters set the albedo
-            w = np.exp(-(dist / (rad * 1.35)) ** 4)
-            alb = alb + w * (a - alb)
-        else:  # speckle nudges it
-            alb = alb + np.exp(-(dist / rad) ** 2) * a
+    if MOON_MAP is not None:
+        col = ((lon + 180) / 360 * MOON_MAP.shape[1]).astype(int) % MOON_MAP.shape[1]
+        row = np.clip(((90 - lat) / 180 * MOON_MAP.shape[0]).astype(int), 0, MOON_MAP.shape[0] - 1)
+        alb = MOON_MAP[row, col]
+    else:
+        alb = np.full(u.shape, 0.6)
     light = np.clip((u * sun_vec[0] + v * sun_vec[1] + z * sun_vec[2]) * 5 + 0.15, 0, 1)
     shade = alb * (0.82 + 0.18 * z) * light + 0.045 * alb  # limb darkening; earthshine on the dark side
     img = np.zeros((n, n, 4))
     for ch in range(3):
-        img[..., 2 - ch] = np.clip(shade * MOON[ch] / 0.74, 0, 1)
+        img[..., 2 - ch] = np.clip(shade * MOON[ch] * 1.45, 0, 1)
     img[..., 3] = inside
     img[..., :3] *= img[..., 3:4]
     small = img.reshape(n // k, k, n // k, k, 4).mean((1, 3))
@@ -451,8 +440,8 @@ def render_base(now, wx):
     cr = cairo.Context(surf)
     zen, hor = sky_colors(sun_alt, moon_bright)
     g = cairo.RadialGradient(CX, CY, 0, CX, CY, R)
-    g.add_color_stop_rgba(0, *zen)
-    g.add_color_stop_rgba(0.55, *[(a * 2 + b) / 3 for a, b in zip(zen, hor)])
+    g.add_color_stop_rgba(0, *zen)  # flat over the screen; the horizon lift only reaches the corners
+    g.add_color_stop_rgba(0.80, *zen)
     g.add_color_stop_rgba(1, *hor)
     cr.set_source(g)
     cr.paint()

@@ -20,6 +20,15 @@
               url = "https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de421.bsp";
               hash = "sha256-ogpxOdoEy8RiRUY0kY6anKaRJwROLMnU+cFuI40t7tw=";
             };
+            # NASA SVS CGI Moon Kit: LRO global albedo map (public domain), as raw 1024×512 grey.
+            moonMap = pkgs.runCommand "moon-albedo.gray" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+              magick ${
+                pkgs.fetchurl {
+                  url = "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_1k.jpg";
+                  hash = "sha256-MbuTHqbjBKm0nM5Xnxc/ePlJoW5GktVnssL6CxkoqbE=";
+                }
+              } -colorspace gray -resize 1024x512! -depth 8 gray:$out
+            '';
             constellationNames = pkgs.fetchurl {
               url = "https://raw.githubusercontent.com/Stellarium/stellarium/v24.4/skycultures/modern/constellation_names.eng.fab";
               hash = "sha256-KC+RPKXcefTWHv3i0DZvg4WjKColxjXQkCZQTNXM1NU=";
@@ -66,6 +75,7 @@
               SKY_STARS = "${stars}";
               SKY_CONSTELLATIONS = "${constellations}";
               SKY_CONSTELLATION_NAMES = "${constellationNames}";
+              SKY_MOON_MAP = "${moonMap}";
             };
 
             sky = pkgs.writeShellScriptBin "sky" ''
